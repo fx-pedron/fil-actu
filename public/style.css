@@ -209,7 +209,6 @@ body.lecture { overflow: hidden; }
 .gestion h2 { font: 600 12px/1 var(--sans); text-transform: uppercase; letter-spacing: 0.08em; color: var(--encre-3); margin: 26px 0 6px; }
 .g-flux { list-style: none; margin: 0; padding: 0; }
 .g-flux li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--filet); }
-.g-flux li:last-child { border-bottom: 0; }
 .g-flux li > div { flex: 1; min-width: 0; }
 .g-nom { margin: 0; font: 500 16px/1.3 var(--sans); }
 .g-meta { margin: 2px 0 0; font-size: 13px; color: var(--encre-3); }
@@ -218,7 +217,7 @@ body.lecture { overflow: hidden; }
   flex: none; cursor: pointer; border-radius: 2px; padding: 4px 8px; font: 500 12.5px/1.2 var(--sans);
   background: var(--tag-fond); border: 1px solid var(--tag-contour); color: var(--tag-texte);
 }
-.g-etat { margin: 0 0 8px; padding: 10px 12px; border-radius: 8px; font-size: 14px; background: var(--carte); border: 1px solid var(--filet); }
+.g-etat { margin: 16px 0 0; padding: 10px 12px; border-radius: 8px; font-size: 14px; background: var(--carte); border: 1px solid var(--filet); }
 .g-etat.erreur { color: var(--accent); border-color: var(--accent); }
 .g-form { display: flex; flex-direction: column; gap: 12px; }
 .g-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--encre-2); flex: 1; }
@@ -231,7 +230,7 @@ body.lecture { overflow: hidden; }
   font: 14px/1.4 ui-monospace, Menlo, monospace; color: var(--encre); background: var(--carte);
   border: 1px solid var(--filet); border-radius: 10px; padding: 9px 11px; resize: vertical;
 }
-.g-profil { display: flex; align-items: center; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--filet); margin-bottom: 12px; }
+.g-profil { display: flex; align-items: center; gap: 12px; padding: 4px 0 16px; border-bottom: 1px solid var(--filet); }
 .g-profil[hidden] { display: none; }
 .g-profil > div { flex: 1; min-width: 0; }
 .g-profil .g-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -240,15 +239,20 @@ body.lecture { overflow: hidden; }
 .g-section h2 { margin: 0 !important; flex: 1; }
 .g-lien { background: none; border: 0; padding: 0; cursor: pointer; font: 500 12.5px var(--sans); color: var(--source); }
 .g-rubrique { margin: 0 0 4px; font-size: 13px; color: var(--encre-3); }
-.g-lot { margin-top: 18px; }
+.g-lot { margin-top: 16px; }
 .g-replier {
-  display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 0; padding: 4px 0;
+  display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 16px 0;
   background: none; border: 0; cursor: pointer; font: 500 14px/1.2 var(--sans); color: var(--source);
 }
 .g-replier svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .g-replier[aria-expanded="false"] svg { transform: rotate(180deg); }
-.g-bloc { margin-top: 28px; border-top: 1px solid var(--filet); padding-top: 2px; }
-.g-lot summary { cursor: pointer; font: 600 15px var(--sans); color: var(--encre); margin-bottom: 12px; }
+/* pas de 16 px : même espace de part et d'autre des filets et du lien « Réduire la liste » */
+.g-bloc { border-top: 1px solid var(--filet); padding-top: 16px; }
+.g-bloc + .g-bloc { margin-top: 16px; }
+.g-bloc > h2:first-child, #g-liste > .g-section:first-child { margin-top: 0; }
+#g-liste:not([hidden]) + .g-bloc { border-top: 0; }   /* le trait du dernier flux sert de séparateur */
+.g-lot summary { cursor: pointer; font: 600 15px var(--sans); color: var(--encre); }
+.g-lot[open] summary { margin-bottom: 12px; }
 .g-aide { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--encre-2); }
 .g-aide code { font: 12.5px ui-monospace, Menlo, monospace; color: var(--encre); }
 .g-secondaire {
