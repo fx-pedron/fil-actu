@@ -84,6 +84,15 @@ function rendrePuces() {
     )
   );
 
+  // garde la puce active visible quand la rangée déborde
+  for (const rangee of [sections, lieux]) {
+    const active = rangee.querySelector('[aria-pressed="true"]');
+    if (!active) continue;
+    const g = active.offsetLeft - rangee.offsetLeft, dr = g + active.offsetWidth;
+    if (g < rangee.scrollLeft || dr > rangee.scrollLeft + rangee.clientWidth)
+      rangee.scrollLeft = g - 16;
+  }
+
   // sources : seulement celles qui ont des articles dans le thème et le lieu choisis
   const sources = $("#sources");
   if (etat.section === "Tout") {
