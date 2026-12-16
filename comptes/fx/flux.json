@@ -33,6 +33,7 @@
     {"nom":"Ville de Redon","section":"Généraliste","url":"https://www.redon.fr/feed","lieu":"Redon"},
     {"nom":"Le Monde Colombie","section":"Généraliste","url":"https://www.lemonde.fr/colombie/rss_full.xml","lieu":"Colombie"},
     {"nom":"El Tiempo","section":"Généraliste","url":"https://www.eltiempo.com/rss/colombia.xml","lieu":"Colombie","ignorer_titre":"^Pico y placa"},
+    {"nom":"Slate","section":"Généraliste","url":"https://slate.com/feeds/all.rss"},
     {"nom":"Numerama","section":"Tech & design","url":"https://www.numerama.com/feed/"},
     {"nom":"Next","section":"Tech & design","url":"https://next.ink/feed/"},
     {"nom":"The Verge","section":"Tech & design","url":"https://www.theverge.com/rss/index.xml"},
