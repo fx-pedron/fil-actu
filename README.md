@@ -20,8 +20,8 @@ Le bouton liste (en haut à droite) ouvre la gestion des flux : retirer, ajouter
 
 Réglages :
 - secrets du dépôt GitHub : `CLOUDFLARE_API_TOKEN` (permission Cloudflare Pages : Edit), `CLOUDFLARE_ACCOUNT_ID` ;
-- `wrangler.toml` : `ACCESS_TEAM_DOMAIN` et `ACCESS_AUD` de l'application Access ;
-- secret du projet Pages : `GITHUB_TOKEN` (fine-grained, dépôt `fil-actu` seul, Contents : Read and write).
+- `wrangler.toml` : `ACCESS_TEAM_DOMAIN`, le nom d'équipe Access ;
+- secrets du projet Pages : `ACCESS_AUD` (AUD Tag de l'application Access) et `GITHUB_TOKEN` (fine-grained, dépôt `fil-actu` seul, Contents : Read and write).
 
 ## Régler
 

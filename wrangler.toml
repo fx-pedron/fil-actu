@@ -5,6 +5,9 @@ compatibility_date = "2026-12-01"
 
 [vars]
 GITHUB_REPO = "fx-pedron/fil-actu"
-# À remplir une fois l'application Cloudflare Access créée (Zero Trust → Access → Applications) :
-ACCESS_TEAM_DOMAIN = ""   # ex. « monequipe.cloudflareaccess.com »
-ACCESS_AUD = ""           # « Application Audience (AUD) Tag » de l'application
+# Nom d'équipe Cloudflare Access (visible dans l'adresse de la page de connexion), ex. « monequipe.cloudflareaccess.com »
+ACCESS_TEAM_DOMAIN = ""
+
+# Secrets, à saisir dans Cloudflare (projet fil-actu → Settings → Variables and Secrets), jamais ici :
+#   ACCESS_AUD    « Application Audience (AUD) Tag » de l'application Access
+#   GITHUB_TOKEN  clé GitHub fine-grained, dépôt fil-actu seul, Contents : Read and write

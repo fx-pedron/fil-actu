@@ -5,8 +5,8 @@
 // du jeton Access (et pas seulement sa présence), pour que la fonction reste fermée même si la
 // protection Access était un jour mal réglée.
 //
-// Variables (wrangler.toml) : GITHUB_REPO, ACCESS_TEAM_DOMAIN, ACCESS_AUD
-// Secret (tableau de bord Cloudflare) : GITHUB_TOKEN
+// Variables (wrangler.toml) : GITHUB_REPO, ACCESS_TEAM_DOMAIN
+// Secrets (tableau de bord Cloudflare) : ACCESS_AUD, GITHUB_TOKEN
 
 export async function onRequestPost({ request, env }) {
   try {
