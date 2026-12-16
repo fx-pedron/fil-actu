@@ -1,0 +1,65 @@
+{
+  "sections": ["Généraliste", "Tech & design", "Sports", "Cyclisme"],
+  "flux": [
+    { "nom": "Le Monde",           "section": "Généraliste",   "url": "https://www.lemonde.fr/rss/une.xml",                 "lieu_par_defaut": "France" },
+    { "nom": "franceinfo",         "section": "Généraliste",   "url": "https://www.francetvinfo.fr/titres.rss",             "lieu_par_defaut": "France" },
+    { "nom": "Libération",         "section": "Généraliste",   "url": "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml", "lieu_par_defaut": "France" },
+    { "nom": "Le Figaro",          "section": "Généraliste",   "url": "https://www.lefigaro.fr/rss/figaro_actualites.xml",  "lieu_par_defaut": "France" },
+    { "nom": "20 Minutes",         "section": "Généraliste",   "url": "https://www.20minutes.fr/feeds/rss-une.xml",         "lieu_par_defaut": "France" },
+    { "nom": "Mediapart",          "section": "Généraliste",   "url": "https://www.mediapart.fr/articles/feed",             "lieu_par_defaut": "France" },
+
+    { "nom": "Le Monde International",      "section": "Généraliste", "url": "https://www.lemonde.fr/international/rss_full.xml",     "lieu": "International" },
+    { "nom": "franceinfo Monde",            "section": "Généraliste", "url": "https://www.francetvinfo.fr/monde.rss",                 "lieu": "International" },
+    { "nom": "Courrier international",      "section": "Généraliste", "url": "https://www.courrierinternational.com/feed/all/rss.xml", "lieu": "International" },
+    { "nom": "France 3 Bretagne",           "section": "Généraliste", "url": "https://france3-regions.francetvinfo.fr/bretagne/rss",  "lieu": "Bretagne" },
+    { "nom": "Le Télégramme",               "section": "Généraliste", "url": "https://www.letelegramme.fr/bretagne/rss.xml",          "lieu": "Bretagne" },
+    { "nom": "Le Monde Bretagne",           "section": "Généraliste", "url": "https://www.lemonde.fr/bretagne/rss_full.xml",          "lieu": "Bretagne" },
+    { "nom": "actu.fr Bretagne",            "section": "Généraliste", "url": "https://actu.fr/bretagne/rss.xml",                      "lieu": "Bretagne" },
+    { "nom": "Les Infos du Pays de Redon",  "section": "Généraliste", "url": "https://actu.fr/infosredon/rss.xml",                     "lieu": "Redon" },
+    { "nom": "Ville de Redon",              "section": "Généraliste", "url": "https://www.redon.fr/feed",                             "lieu": "Redon" },
+    { "nom": "Le Monde Colombie",           "section": "Généraliste", "url": "https://www.lemonde.fr/colombie/rss_full.xml",          "lieu": "Colombie" },
+    { "nom": "El Tiempo",                   "section": "Généraliste", "url": "https://www.eltiempo.com/rss/colombia.xml",             "lieu": "Colombie", "ignorer_titre": "^Pico y placa" },
+
+    { "nom": "Numerama",           "section": "Tech & design", "url": "https://www.numerama.com/feed/" },
+    { "nom": "Next",               "section": "Tech & design", "url": "https://next.ink/feed/" },
+    { "nom": "The Verge",          "section": "Tech & design", "url": "https://www.theverge.com/rss/index.xml" },
+    { "nom": "Ars Technica",       "section": "Tech & design", "url": "https://feeds.arstechnica.com/arstechnica/index" },
+    { "nom": "Smashing Magazine",  "section": "Tech & design", "url": "https://www.smashingmagazine.com/feed/" },
+
+    { "nom": "L'Équipe",           "section": "Sports",        "url": "https://dwh.lequipe.fr/api/edito/rss?path=/",   "sans_cyclisme": true },
+    { "nom": "franceinfo Sport",   "section": "Sports",        "url": "https://www.francetvinfo.fr/sports.rss",        "sans_cyclisme": true },
+    { "nom": "RMC Sport",          "section": "Sports",        "url": "https://rmcsport.bfmtv.com/rss/fil-sport/",     "sans_cyclisme": true },
+    { "nom": "Le Monde Sport",     "section": "Sports",        "url": "https://www.lemonde.fr/sport/rss_full.xml",     "sans_cyclisme": true },
+
+    { "nom": "L'Équipe Cyclisme",  "section": "Cyclisme",      "url": "https://dwh.lequipe.fr/api/edito/rss?path=/Cyclisme/" },
+    { "nom": "Vélo 101",           "section": "Cyclisme",      "url": "https://www.velo101.com/rss" },
+    { "nom": "Cyclingnews",        "section": "Cyclisme",      "url": "https://www.cyclingnews.com/feeds.xml" },
+    { "nom": "Gravel Cyclist",     "section": "Cyclisme",      "url": "https://gravelcyclist.com/feed/" }
+  ],
+
+  "cyclisme": "cyclis|\\bv[ée]lo|cyclo-?cross|tour de france|giro|vuelta|paris-roubaix|\\bvtt\\b|gravel|pogaca|vingegaard|evenepoel|van der poel",
+
+  "lieux": {
+    "ordre": ["International", "France", "Bretagne", "Redon", "Colombie"],
+    "parents": { "Redon": "Bretagne", "Bretagne": "France", "Colombie": "International" },
+    "motscles": {
+      "Redon": "\\bRedon(nais|naise|naises)?\\b|Pays de Redon",
+      "Bretagne": "Bretagne|\\bBreton(ne|nes|s)?\\b|\\bRennes\\b|\\bBrest\\b|Quimper|\\bVannes\\b|Lorient|Saint-Malo|Saint-Brieuc|Morbihan|Finist[eè]re|Ille-et-Vilaine|C[oô]tes-d.Armor|Lannion|Concarneau|Douarnenez|Pontivy|Vitré|Fougères|\\bDinan\\b|Morlaix|Ploërmel",
+      "Colombie": "Colombi|Bogot[aá]|Medell[ií]n|Carthag[eè]ne|Barranquilla|\\bFARC\\b|\\bELN\\b"
+    },
+    "international_chemin": "^/(international|monde|world|europe|ameriques|afrique|asie-pacifique|proche-orient)/",
+    "international_categorie": "^(international|monde|world|europe|am[ée]riques|afrique|asie|asie-pacifique|proche-orient|moyen-orient)$"
+  },
+
+  "reglages": {
+    "jours": 4,
+    "max_par_source": 40,
+    "rafraichir_minutes": 15
+  },
+
+  "exclure": {
+    "titre": ["bons? plans?", "code promo", "sponsoris", "publi-?r[ée]dactionnel", "publireportage", "en partenariat avec", "black friday", "cyber monday", "\\bsoldes\\b", "meilleures? offres?", "\\bcoupons?\\b", "\\bpromos?\\b", "\\bsponsored\\b"],
+    "categorie": ["bons? plans?", "sponsor", "partenaire", "publicit", "\\bdeals?\\b", "shopping", "guide d.achat", "\\bpromos?\\b", "code promo"],
+    "lien": ["/bons?-plans?/", "/deals?/", "/sponsor", "/partenaire", "/publi-?redac", "/publireportage", "/shopping/", "code-promo", "/guide-d-?achat", "/coupons?/"]
+  }
+}
