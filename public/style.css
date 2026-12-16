@@ -40,9 +40,10 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* pas de rebond natif (sinon l'en-tête part avec la page) : notre tirer-pour-rafraîchir fait glisser la liste seule */
+html, body { overscroll-behavior-y: none; }
 body {
   margin: 0;
-  overscroll-behavior-y: contain;   /* notre tirer-pour-rafraîchir remplace celui du navigateur */
   background: var(--fond);
   color: var(--encre);
   font: 16px/1.45 var(--sans);
@@ -226,3 +227,6 @@ body.lecture { overflow: hidden; }
 }
 #gestion .lecteur-barre { display: grid; grid-template-columns: 1fr auto 1fr; }
 #gestion .lecteur-barre button { justify-self: start; }
+
+#sources, #liste, #pied { transition: transform 0.25s ease; }
+#sources.suit, #liste.suit, #pied.suit { transition: none; }

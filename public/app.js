@@ -54,12 +54,21 @@ async function rafraichir() {
 // ------------------------------------------------------------------ tirer pour rafraîchir
 
 const tirer = $("#tirer");
+const glissants = ["#sources", "#liste", "#pied"].map((q) => $(q)); // l'en-tête, lui, ne bouge pas
 const SEUIL = 64;
+
+function glisser(d, suivre) {
+  for (const el of glissants) {
+    el.classList.toggle("suit", !!suivre);
+    el.style.transform = d ? `translateY(${d}px)` : "";
+  }
+}
 let departY = null;
 let tire = 0;
 
 function reposer() {
   tirer.style.transform = "";
+  glisser(0);
   tirer.classList.remove("visible", "pret", "charge", "suit");
 }
 
@@ -79,6 +88,7 @@ document.addEventListener("touchmove", (e) => {
   tirer.classList.add("visible", "suit");
   tirer.classList.toggle("pret", tire >= SEUIL);
   tirer.style.transform = `translate(-50%, ${d - 8}px) rotate(${d * 4}deg)`;
+  glisser(d, true);
 }, { passive: true });
 
 document.addEventListener("touchend", () => {
@@ -87,6 +97,7 @@ document.addEventListener("touchend", () => {
   tirer.classList.remove("suit");
   if (tire >= SEUIL) {
     tirer.style.transform = "";
+    glisser(56);   // laisse la place à l'indicateur pendant le chargement
     rafraichir();
   } else reposer();
 });
