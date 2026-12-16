@@ -133,16 +133,6 @@ function carte(a) {
     texte.append(p);
   }
   el.append(texte);
-
-  if (a.image) {
-    const img = document.createElement("img");
-    img.src = a.image;
-    img.alt = "";
-    img.loading = "lazy";
-    img.referrerPolicy = "no-referrer";
-    img.addEventListener("error", () => img.remove());
-    el.append(img);
-  }
   el.addEventListener("click", () => ouvrir(a));
   return el;
 }
