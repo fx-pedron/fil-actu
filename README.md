@@ -10,7 +10,14 @@ python3 fil_actu.py
 
 Le terminal affiche deux adresses : une pour ce Mac, une pour le téléphone (même wifi). Sur iPhone, Safari → Partager → « Sur l'écran d'accueil » pour l'avoir comme une app.
 
-Les flux sont relus toutes les 15 minutes, ou à la demande avec le bouton ↻.
+Les flux sont relus toutes les 15 minutes. Tirer la liste vers le bas recharge les derniers articles publiés.
+
+## Gérer les flux depuis l'app
+
+Le bouton liste (en haut à droite) ouvre la liste des flux : retirer, ajouter (adresse, nom, thème, lieu). L'app modifie `flux.json` sur GitHub, ce qui relance la collecte ; le site est à jour 1 à 2 minutes plus tard.
+
+Il faut une clé GitHub, saisie une fois par appareil dans le panneau (« Clé GitHub ») :
+GitHub → Settings → Developer settings → Fine-grained tokens → accès au seul dépôt `fil-actu`, permission **Contents : Read and write**, avec une date d'expiration.
 
 ## Régler
 

@@ -354,7 +354,8 @@ def collecter():
 
     articles, vus, sources = [], {}, []
     for source, arts, ecartes, erreur in resultats:
-        sources.append({"nom": source["nom"], "section": source["section"], "ok": erreur is None,
+        sources.append({"nom": source["nom"], "section": source["section"], "url": source["url"],
+                        "lieu": source.get("lieu"), "ok": erreur is None,
                         "nb": len(arts), "ecartes": ecartes, "erreur": erreur})
         for a in arts:
             deja = vus.get(a["id"])
@@ -380,6 +381,7 @@ def collecter():
         "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sections": cfg.get("sections") or sorted({s["section"] for s in cfg["flux"]}),
         "lieux": regles["lieux"]["ordre"],
+        "depot": depot(),
         "sources": sources,
         "articles": articles,
     }
@@ -399,6 +401,20 @@ def collecter():
         time.strftime("%H:%M"), len(articles), sum(s["ecartes"] for s in sources),
         (", en panne : " + ", ".join(s["nom"] for s in pannes)) if pannes else ""), flush=True)
     return donnees
+
+
+def depot():
+    """« proprietaire/nom » du dépôt GitHub, pour que l'app puisse modifier flux.json."""
+    if os.environ.get("GITHUB_REPOSITORY"):
+        return os.environ["GITHUB_REPOSITORY"]
+    try:
+        import subprocess
+        url = subprocess.run(["git", "-C", ICI, "remote", "get-url", "origin"],
+                             capture_output=True, text=True, timeout=5).stdout.strip()
+        m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?$", url)
+        return m.group(1) if m else None
+    except Exception:
+        return None
 
 
 # ------------------------------------------------------------------- serveur

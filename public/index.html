@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src https: http: data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+        content="default-src 'self'; connect-src 'self' https://api.github.com; img-src https: http: data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
@@ -32,12 +32,15 @@
         </button>
         <input id="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher dans les titres" tabindex="-1">
       </div>
-      <button id="rafraichir" class="rond" type="button" aria-label="Rafraîchir">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>
+      <button id="ouvrir-flux" class="rond" type="button" aria-label="Gérer les flux">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5"/><circle cx="4.75" cy="6.5" r="0.6"/><circle cx="4.75" cy="12" r="0.6"/><circle cx="4.75" cy="17.5" r="0.6"/></svg>
       </button>
     </div>
     <nav id="sections" class="puces" aria-label="Sections"></nav>
   </header>
+  <div id="tirer" class="tirer" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>
+  </div>
   <nav id="sources" class="tags-sources" aria-label="Sources"></nav>
 
   <main id="liste" aria-live="polite"></main>
@@ -55,6 +58,49 @@
       <div id="l-contenu" class="contenu"></div>
     </div>
   </article>
+
+  <section id="gestion" class="lecteur" aria-labelledby="g-titre" hidden>
+    <div class="lecteur-barre">
+      <button id="fermer-flux" type="button">← Retour</button>
+      <span id="g-titre" class="barre-titre">Flux</span>
+      <span class="barre-vide"></span>
+    </div>
+    <div class="lecteur-corps gestion">
+      <p id="g-etat" class="g-etat" role="status" hidden></p>
+
+      <div id="g-liste"></div>
+
+      <h2>Ajouter un flux</h2>
+      <form id="g-ajout" class="g-form" novalidate>
+        <label>Adresse du flux RSS
+          <input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…/rss.xml" required>
+        </label>
+        <label>Nom affiché
+          <input name="nom" type="text" autocomplete="off" placeholder="Ouest-France" required>
+        </label>
+        <div class="g-ligne">
+          <label>Thème <select name="section"></select></label>
+          <label>Lieu <select name="lieu"></select></label>
+        </div>
+        <button type="submit" class="bouton">Ajouter</button>
+      </form>
+
+      <details id="g-cle" class="g-cle">
+        <summary>Clé GitHub</summary>
+        <p>Les flux sont enregistrés dans <code>flux.json</code>, sur ton dépôt GitHub. Pour les modifier depuis l’app, il faut une clé d’accès : sur GitHub, <em>Settings → Developer settings → Fine-grained tokens</em>, accès au seul dépôt <strong id="g-depot"></strong>, permission <em>Contents : Read and write</em>.</p>
+        <p>La clé reste dans ce navigateur, sur cet appareil.</p>
+        <form id="g-cle-form" class="g-form">
+          <label>Clé
+            <input name="cle" type="password" autocomplete="off" placeholder="github_pat_…">
+          </label>
+          <div class="g-ligne">
+            <button type="submit" class="bouton">Enregistrer</button>
+            <button type="button" id="g-oublier" class="bouton-texte">Oublier la clé</button>
+          </div>
+        </form>
+      </details>
+    </div>
+  </section>
 
   <script src="app.js"></script>
 </body>

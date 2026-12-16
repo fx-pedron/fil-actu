@@ -13,6 +13,8 @@ const etat = {
   source: null,
   q: "",
   lus: new Set(stock.lire("lus", [])),
+  retires: new Set(stock.lire("retires", [])),   // flux retirés, masqués en attendant la collecte
+  ajoutes: stock.lire("ajoutes", []),            // flux ajoutés, pas encore collectés
 };
 
 // ------------------------------------------------------------------ données
@@ -23,22 +25,71 @@ async function charger() {
   etat.donnees = await r.json();
   if (etat.section !== "Tout" && !etat.donnees.sections.includes(etat.section)) etat.section = "Tout";
   if (etat.lieu !== "Pour vous" && !(etat.donnees.lieux || []).includes(etat.lieu)) etat.lieu = "Pour vous";
+  // une fois la collecte passée, les flux retirés ou ajoutés n'ont plus besoin d'être suivis à part
+  const noms = new Set(etat.donnees.sources.map((s) => s.nom));
+  for (const n of etat.retires) if (!noms.has(n)) etat.retires.delete(n);
+  etat.ajoutes = etat.ajoutes.filter((f) => !noms.has(f.nom));
+  stock.ecrire("retires", [...etat.retires]);
+  stock.ecrire("ajoutes", etat.ajoutes);
   rendre();
+  if (!$("#gestion").hidden) rendreFlux();
 }
 
+let enCours = false;
 async function rafraichir() {
-  const b = $("#rafraichir");
-  b.classList.add("tourne");
-  b.disabled = true;
+  if (enCours) return;
+  enCours = true;
+  tirer.classList.add("visible", "charge");
+  const debut = Date.now();
   try {
     // le serveur local recollecte ; une version statique se contente de recharger
     await fetch("api/rafraichir", { method: "POST" }).catch(() => {});
     await charger();
+  } catch {
   } finally {
-    b.classList.remove("tourne");
-    b.disabled = false;
+    setTimeout(() => { reposer(); enCours = false; }, Math.max(0, 600 - (Date.now() - debut)));
   }
 }
+
+// ------------------------------------------------------------------ tirer pour rafraîchir
+
+const tirer = $("#tirer");
+const SEUIL = 64;
+let departY = null;
+let tire = 0;
+
+function reposer() {
+  tirer.style.transform = "";
+  tirer.classList.remove("visible", "pret", "charge", "suit");
+}
+
+document.addEventListener("touchstart", (e) => {
+  departY = null;
+  if (enCours || window.scrollY > 0 || document.body.classList.contains("lecture") || e.touches.length !== 1) return;
+  departY = e.touches[0].clientY;
+  tire = 0;
+  tirer.style.top = $(".entete").getBoundingClientRect().bottom + "px";
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+  if (departY === null) return;
+  tire = Math.max(0, (e.touches[0].clientY - departY) * 0.5);
+  if (!tire || window.scrollY > 0) return;
+  const d = Math.min(tire, SEUIL + 24);
+  tirer.classList.add("visible", "suit");
+  tirer.classList.toggle("pret", tire >= SEUIL);
+  tirer.style.transform = `translate(-50%, ${d - 8}px) rotate(${d * 4}deg)`;
+}, { passive: true });
+
+document.addEventListener("touchend", () => {
+  if (departY === null) return;
+  departY = null;
+  tirer.classList.remove("suit");
+  if (tire >= SEUIL) {
+    tirer.style.transform = "";
+    rafraichir();
+  } else reposer();
+});
 
 // ------------------------------------------------------------------ rendu
 
@@ -113,6 +164,7 @@ function visibles() {
   const q = etat.q.trim().toLowerCase();
   return etat.donnees.articles.filter(
     (a) =>
+      !etat.retires.has(a.source) &&
       (etat.section === "Tout" || a.section === etat.section) &&
       dansLieu(a) &&
       (!etat.source || a.source === etat.source) &&
@@ -268,20 +320,220 @@ function rendreCarteLue() {
 
 function fermer() {
   $("#lecteur").hidden = true;
+  $("#gestion").hidden = true;
   document.body.classList.remove("lecture");
 }
 
 window.addEventListener("popstate", (e) => {
-  const id = e.state && e.state.article;
-  const a = id && etat.donnees && etat.donnees.articles.find((x) => x.id === id);
+  const st = e.state || {};
+  if (st.flux) {
+    $("#lecteur").hidden = true;
+    ouvrirFlux(true);
+    return;
+  }
+  const a = st.article && etat.donnees && etat.donnees.articles.find((x) => x.id === st.article);
   if (a) ouvrir(a, true);
   else fermer();
+});
+
+// ------------------------------------------------------------------ gestion des flux
+
+const cle = () => stock.lire("cle-github", "");
+const depot = () => etat.donnees && etat.donnees.depot;
+
+function ouvrirFlux(depuisHistorique) {
+  if (!etat.donnees) return;
+  rendreFlux();
+  $("#gestion").hidden = false;
+  $("#gestion").scrollTop = 0;
+  document.body.classList.add("lecture");
+  if (!depuisHistorique) history.pushState({ flux: true }, "", "#flux");
+}
+
+function annoncer(texte, erreur) {
+  const p = $("#g-etat");
+  p.textContent = texte;
+  p.classList.toggle("erreur", !!erreur);
+  p.hidden = !texte;
+}
+
+function rendreFlux() {
+  const d = etat.donnees;
+  $("#g-depot").textContent = d.depot || "(inconnu)";
+  if (!cle()) $("#g-cle").open = true;
+
+  const tous = [
+    ...d.sources.filter((s) => !etat.retires.has(s.nom)),
+    ...etat.ajoutes.map((f) => ({ ...f, attente: true })),
+  ];
+  const conteneur = $("#g-liste");
+  conteneur.replaceChildren();
+  for (const section of d.sections) {
+    const liste = tous.filter((s) => s.section === section);
+    if (!liste.length) continue;
+    const h = document.createElement("h2");
+    h.textContent = section;
+    const ul = document.createElement("ul");
+    ul.className = "g-flux";
+    for (const s of liste) {
+      const li = document.createElement("li");
+      const info = document.createElement("div");
+      const nom = document.createElement("p");
+      nom.className = "g-nom";
+      nom.textContent = s.nom;
+      const meta = document.createElement("p");
+      meta.className = "g-meta" + (s.ok === false ? " panne" : "");
+      const etatFlux = s.attente ? "arrive à la prochaine collecte"
+        : s.ok ? `${s.nb} article${s.nb > 1 ? "s" : ""}` : "en panne";
+      meta.textContent = [s.lieu, etatFlux].filter(Boolean).join(" · ");
+      info.append(nom, meta);
+      li.append(info);
+      if (!s.attente) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "g-retirer";
+        b.textContent = "Retirer";
+        b.setAttribute("aria-label", `Retirer ${s.nom}`);
+        b.addEventListener("click", () => retirer(s.nom));
+        li.append(b);
+      }
+      ul.append(li);
+    }
+    conteneur.append(h, ul);
+  }
+
+  const f = $("#g-ajout").elements;
+  if (!f.section.options.length) {
+    f.section.replaceChildren(...d.sections.map((s) => new Option(s, s)));
+    f.lieu.replaceChildren(new Option("Aucun", ""), ...(d.lieux || []).map((l) => new Option(l, l)));
+  }
+}
+
+async function api(chemin, options = {}) {
+  const r = await fetch(`https://api.github.com/repos/${depot()}/${chemin}`, {
+    cache: "no-store",
+    ...options,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${cle()}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  if (r.status === 401) throw new Error("GitHub refuse la clé. Vérifie-la dans « Clé GitHub ».");
+  if (r.status === 403 || r.status === 404)
+    throw new Error("La clé n’a pas le droit de modifier ce dépôt (permission Contents : Read and write).");
+  if (r.status === 409) throw new Error("flux.json a changé entre-temps, réessaie.");
+  if (!r.ok) throw new Error(`GitHub a répondu ${r.status}.`);
+  return r.json();
+}
+
+const base64 = {
+  lire: (t) => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, "")), (c) => c.charCodeAt(0))),
+  ecrire: (s) => {
+    let b = "";
+    for (const o of new TextEncoder().encode(s)) b += String.fromCharCode(o);
+    return btoa(b);
+  },
+};
+
+// garde flux.json lisible : un flux par ligne
+function formater(cfg) {
+  const blocs = Object.entries(cfg).map(([k, v]) =>
+    k === "flux"
+      ? `  "flux": [\n${v.map((f) => "    " + JSON.stringify(f)).join(",\n")}\n  ]`
+      : `  ${JSON.stringify(k)}: ${JSON.stringify(v, null, 2).replace(/\n/g, "\n  ")}`
+  );
+  return "{\n" + blocs.join(",\n\n") + "\n}\n";
+}
+
+async function modifierFlux(message, changer) {
+  if (!depot()) throw new Error("Dépôt GitHub inconnu.");
+  if (!cle()) {
+    $("#g-cle").open = true;
+    throw new Error("Ajoute d’abord ta clé GitHub, plus bas.");
+  }
+  const fichier = await api("contents/flux.json");
+  const cfg = JSON.parse(base64.lire(fichier.content));
+  changer(cfg);
+  await api("contents/flux.json", {
+    method: "PUT",
+    body: JSON.stringify({ message, content: base64.ecrire(formater(cfg)), sha: fichier.sha }),
+  });
+}
+
+function suivreCollecte() {
+  // la publication prend 1 à 2 minutes : on recharge quelques fois
+  for (const s of [60, 100, 150, 240]) setTimeout(() => charger().catch(() => {}), s * 1000);
+}
+
+async function retirer(nom) {
+  if (!confirm(`Retirer ${nom} de tes flux ?`)) return;
+  annoncer(`Retrait de ${nom}…`);
+  try {
+    await modifierFlux(`Retire le flux ${nom}`, (cfg) => {
+      cfg.flux = cfg.flux.filter((f) => f.nom !== nom);
+    });
+    etat.retires.add(nom);
+    stock.ecrire("retires", [...etat.retires]);
+    annoncer(`${nom} est retiré. Le site sera à jour d’ici 1 à 2 minutes.`);
+    rendreFlux();
+    rendre();
+    suivreCollecte();
+  } catch (err) {
+    annoncer(err.message, true);
+  }
+}
+
+$("#g-ajout").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const url = f.url.value.trim();
+  const nom = f.nom.value.trim();
+  const section = f.section.value;
+  const lieu = f.lieu.value;
+  if (!/^https?:\/\/\S+\.\S+/.test(url)) return annoncer("L’adresse doit commencer par https://", true);
+  if (!nom) return annoncer("Donne un nom au flux.", true);
+  const entree = { nom, section, url };
+  if (lieu) entree.lieu = lieu;
+  annoncer(`Ajout de ${nom}…`);
+  try {
+    await modifierFlux(`Ajoute le flux ${nom}`, (cfg) => {
+      if (cfg.flux.some((x) => x.nom === nom || x.url === url)) throw new Error("Ce flux est déjà dans la liste.");
+      let i = -1;
+      cfg.flux.forEach((x, j) => { if (x.section === section) i = j; });
+      cfg.flux.splice(i < 0 ? cfg.flux.length : i + 1, 0, entree);   // rangé avec son thème
+    });
+    etat.ajoutes.push(entree);
+    stock.ecrire("ajoutes", etat.ajoutes);
+    e.target.reset();
+    annoncer(`${nom} est ajouté. Ses articles arrivent d’ici 1 à 2 minutes. Si l’adresse n’est pas un flux RSS, il apparaîtra « en panne ».`);
+    rendreFlux();
+    suivreCollecte();
+  } catch (err) {
+    annoncer(err.message, true);
+  }
+});
+
+$("#g-cle-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = e.target.elements.cle.value.trim();
+  if (!v) return;
+  stock.ecrire("cle-github", v);
+  e.target.reset();
+  $("#g-cle").open = false;
+  annoncer("Clé enregistrée sur cet appareil.");
+});
+$("#g-oublier").addEventListener("click", () => {
+  localStorage.removeItem("cle-github");
+  annoncer("Clé effacée de cet appareil.");
 });
 
 // ------------------------------------------------------------------ démarrage
 
 $("#fermer").addEventListener("click", () => history.back());
-$("#rafraichir").addEventListener("click", rafraichir);
+$("#ouvrir-flux").addEventListener("click", () => ouvrirFlux());
+$("#fermer-flux").addEventListener("click", () => history.back());
 $("#lieu").addEventListener("change", (e) => {
   const d = etat.donnees;
   etat.lieu = e.target.value;
@@ -330,7 +582,7 @@ champ.addEventListener("input", (e) => {
   rendre();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("#lecteur").hidden) history.back();
+  if (e.key === "Escape" && document.body.classList.contains("lecture")) history.back();
 });
 // en revenant sur l'onglet après un moment, on recharge
 let quitte = Date.now();
