@@ -1,0 +1,9 @@
+{
+  "name": "Fil — actualité sans pub",
+  "short_name": "Fil",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#f6f4ef",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

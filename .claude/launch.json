@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fil-actu",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["fil_actu.py"],
+      "port": 8642
+    }
+  ]
+}

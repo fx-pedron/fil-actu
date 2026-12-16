@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src https: http: data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fil">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <title>Fil</title>
+</head>
+<body>
+  <header class="entete">
+    <div class="barre">
+      <h1>Fil</h1>
+      <input id="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher dans les titres">
+      <button id="rafraichir" type="button" aria-label="Rafraîchir">↻</button>
+    </div>
+    <nav id="sections" class="puces" aria-label="Sections"></nav>
+    <nav id="sources" class="puces puces-sources" aria-label="Sources"></nav>
+  </header>
+
+  <main id="liste" aria-live="polite"></main>
+  <footer id="pied" class="pied"></footer>
+
+  <article id="lecteur" class="lecteur" hidden>
+    <div class="lecteur-barre">
+      <button id="fermer" type="button">← Retour</button>
+      <a id="original" target="_blank" rel="noopener noreferrer">Sur le site ↗</a>
+    </div>
+    <div class="lecteur-corps">
+      <p id="l-meta" class="meta"></p>
+      <h2 id="l-titre"></h2>
+      <img id="l-image" alt="" referrerpolicy="no-referrer" hidden>
+      <div id="l-contenu" class="contenu"></div>
+    </div>
+  </article>
+
+  <script src="app.js"></script>
+</body>
+</html>

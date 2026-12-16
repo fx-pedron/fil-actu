@@ -1,0 +1,438 @@
+#!/usr/bin/env python3
+"""Fil actu — agrège des flux RSS/Atom dans une interface uniforme, sans pub.
+
+    python3 fil_actu.py            lance le serveur (accessible depuis le téléphone en wifi)
+    python3 fil_actu.py collecter  met à jour public/ une fois, sans serveur
+
+Aucune dépendance : bibliothèque standard Python 3.9+.
+"""
+import argparse
+import email.utils
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import socket
+import sys
+import threading
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from functools import partial
+from html.parser import HTMLParser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urljoin, urlparse
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+PUBLIC = os.path.join(ICI, "public")
+CONFIG = os.path.join(ICI, "flux.json")
+UA = "Mozilla/5.0 (compatible; fil-actu/1.0; lecteur RSS personnel)"
+
+
+# ---------------------------------------------------------------- lecture XML
+
+def local(tag):
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def enfants(el):
+    d = {}
+    for c in el:
+        d.setdefault(local(c.tag), []).append(c)
+    return d
+
+
+def texte(d, *noms):
+    for n in noms:
+        for c in d.get(n, []):
+            t = "".join(c.itertext()).strip()
+            if t:
+                return t
+    return ""
+
+
+def lire_date(s):
+    if not s:
+        return None
+    s = s.strip()
+    try:
+        dt = email.utils.parsedate_to_datetime(s)
+    except (TypeError, ValueError, IndexError):
+        try:
+            dt = datetime.fromisoformat(re.sub(r"\.\d+", "", s).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def lien_atom(d):
+    meilleur = ""
+    for l in d.get("link", []):
+        href = l.get("href")
+        if not href:
+            if (l.text or "").strip():
+                return l.text.strip()          # RSS : <link>texte</link>
+            continue
+        if l.get("rel", "alternate") == "alternate":
+            return href
+        meilleur = meilleur or href
+    return meilleur
+
+
+EXT_IMAGE = re.compile(r"\.(jpe?g|png|webp|gif|avif)(\?|$)", re.I)
+
+
+def trouver_image(d, contenu):
+    candidats = []
+    for g in d.get("group", []):                       # media:group
+        candidats += list(g)
+    for n in ("thumbnail", "content"):
+        candidats += d.get(n, [])
+    for c in candidats:
+        u = c.get("url")
+        if u and c.get("medium", "image") == "image" and not re.search(r"\.(mp4|mp3|m3u8)", u):
+            return u
+    for c in d.get("enclosure", []) + [l for l in d.get("link", []) if l.get("rel") == "enclosure"]:
+        u = c.get("url") or c.get("href")
+        if u and ((c.get("type") or "").startswith("image") or EXT_IMAGE.search(u)):
+            return u
+    m = re.search(r"<img[^>]+src=[\"']([^\"']+)", contenu or "")
+    if m and not PIXEL.search(m.group(1)):
+        return html.unescape(m.group(1))
+    return ""
+
+
+# ------------------------------------------------------------ texte et HTML
+
+PIED = re.compile(
+    r"(The post .{0,200} appeared first on .*|L[’']article .{0,200} est apparu en premier sur .*"
+    r"|Cet article .{0,200} est apparu en premier sur .*)$", re.I)
+SUITE = re.compile(r"\s*(\[…\]|\[\.\.\.\]|\[&hellip;\]|(Lire|Voir) la suite.*|Read more.*|Continue reading.*)$", re.I)
+
+
+def en_texte(h):
+    h = re.sub(r"(?is)<(script|style|figcaption|noscript)[^>]*>.*?</\1>", " ", h or "")
+    t = html.unescape(re.sub(r"<[^>]+>", " ", h))
+    t = re.sub(r"<[^>]+>", " ", t)                     # certains flux échappent deux fois
+    t = re.sub(r"\s+", " ", t).strip()
+    t = PIED.sub("", t)
+    t = SUITE.sub("…", t)
+    return t.strip()
+
+
+def couper(t, n=320):
+    if len(t) <= n:
+        return t
+    return t[:n].rsplit(" ", 1)[0].rstrip(",;:—-") + "…"
+
+
+A_GARDER = {"p": "p", "br": "br", "h1": "h2", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h4", "h6": "h4",
+            "ul": "ul", "ol": "ol", "li": "li", "blockquote": "blockquote", "strong": "strong", "b": "strong",
+            "em": "em", "i": "em", "a": "a", "figure": "figure", "figcaption": "figcaption",
+            "pre": "pre", "code": "code", "hr": "hr", "table": "table", "tr": "tr", "td": "td", "th": "th",
+            "thead": "thead", "tbody": "tbody"}
+A_JETER = {"script", "style", "iframe", "noscript", "form", "button", "svg", "video", "audio", "object",
+           "embed", "aside", "nav", "footer", "header", "select", "input", "textarea", "canvas", "template"}
+VIDES = {"img", "br", "hr", "input", "meta", "link", "source", "wbr", "col", "area", "embed", "param", "track"}
+EST_PUB = re.compile(r"(^|[\s_-])(ad|ads|advert\w*|pub|publicite|sponsor\w*|promo\w*|newsletter|related|"
+                     r"share|sharing|social|outbrain|taboola|affiliat\w*|banner)($|[\s_-])", re.I)
+PIXEL = re.compile(r"feeds\.feedburner|feedsportal|doubleclick|pixel|stats\.wp\.com|/tracking|"
+                   r"/beacon|googleadservices|analytics", re.I)
+
+
+class Nettoyeur(HTMLParser):
+    """Ne laisse passer qu'une liste blanche de balises, sans attributs sauf liens et images."""
+
+    def __init__(self, base):
+        super().__init__(convert_charrefs=True)
+        self.base, self.out, self.pile, self.saut = base, [], [], 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in VIDES:
+            if self.saut:
+                return
+            if tag in ("br", "hr"):
+                self.out.append("<%s>" % tag)
+            elif tag == "img":
+                self.image(a)
+            return
+        if self.saut:
+            self.pile.append((tag, None, False))
+            return
+        if tag in A_JETER or EST_PUB.search("%s %s" % (a.get("class") or "", a.get("id") or "")):
+            self.saut += 1
+            self.pile.append((tag, None, True))
+            return
+        sortie = A_GARDER.get(tag)
+        if sortie == "a":
+            href = urljoin(self.base, a.get("href") or "")
+            if urlparse(href).scheme in ("http", "https"):
+                self.out.append('<a href="%s" target="_blank" rel="noopener noreferrer nofollow">'
+                                % html.escape(href))
+            else:
+                sortie = None
+        elif sortie:
+            self.out.append("<%s>" % sortie)
+        self.pile.append((tag, sortie, False))
+
+    def handle_endtag(self, tag):
+        if tag in VIDES or not any(t == tag for t, _, _ in self.pile):
+            return
+        while self.pile:
+            t, sortie, debut = self.pile.pop()
+            if sortie:
+                self.out.append("</%s>" % sortie)
+            if debut:
+                self.saut -= 1
+            if t == tag:
+                break
+
+    def handle_data(self, data):
+        if not self.saut:
+            self.out.append(html.escape(data, quote=False))
+
+    def image(self, a):
+        src = a.get("src") or a.get("data-src") or a.get("data-lazy-src") or ""
+        src = urljoin(self.base, src)
+        if urlparse(src).scheme not in ("http", "https") or PIXEL.search(src):
+            return
+        for dim in ("width", "height"):
+            if (a.get(dim) or "").strip() in ("0", "1", "2"):
+                return
+        self.out.append('<img src="%s" alt="%s" loading="lazy" referrerpolicy="no-referrer">'
+                        % (html.escape(src), html.escape(a.get("alt") or "")))
+
+    def resultat(self):
+        while self.pile:
+            t, sortie, _ = self.pile.pop()
+            if sortie:
+                self.out.append("</%s>" % sortie)
+        h = "".join(self.out)
+        h = re.sub(r"<(p|li|h\d|blockquote|figure)>\s*(<br>\s*)*</\1>", "", h)
+        return h.strip()
+
+
+def nettoyer_html(h, base):
+    n = Nettoyeur(base)
+    try:
+        n.feed(h or "")
+        n.close()
+    except Exception:
+        return ""
+    return n.resultat()
+
+
+# ------------------------------------------------------------------ collecte
+
+def telecharger(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+
+def lire_flux(source, regles, limite_date, maxi):
+    brut = telecharger(source["url"])
+    racine = ET.fromstring(brut)
+    elements = [e for e in racine.iter() if local(e.tag) in ("item", "entry")]
+    articles, ecartes = [], 0
+    for el in elements:
+        d = enfants(el)
+        titre = en_texte(texte(d, "title"))
+        lien = lien_atom(d) or texte(d, "guid", "id")
+        if not titre or not lien.startswith("http"):
+            continue
+        categories = [("".join(c.itertext()) or c.get("term") or "").strip() for c in d.get("category", [])]
+        if est_pub(regles, titre, categories, lien):
+            ecartes += 1
+            continue
+        date = lire_date(texte(d, "pubDate", "published", "updated", "date", "issued"))
+        if date and date < limite_date:
+            continue
+        resume_brut = texte(d, "description", "summary")
+        complet_brut = texte(d, "encoded", "content", "body") or resume_brut
+        resume = couper(en_texte(resume_brut) or en_texte(complet_brut))
+        contenu = nettoyer_html(complet_brut, lien)
+        complet = len(en_texte(contenu)) > max(900, len(resume) + 300)
+        articles.append({
+            "id": hashlib.sha1(lien.encode()).hexdigest()[:12],
+            "titre": titre,
+            "lien": lien,
+            "source": source["nom"],
+            "section": source["section"],
+            "date": (date or datetime.now(timezone.utc)).isoformat(timespec="seconds"),
+            "resume": resume,
+            "image": trouver_image(d, complet_brut + resume_brut),
+            "complet": complet,
+            "_contenu": contenu if complet else "",
+        })
+    articles.sort(key=lambda a: a["date"], reverse=True)
+    return articles[:maxi], ecartes
+
+
+def compiler_regles(cfg):
+    ex = cfg.get("exclure", {})
+    return {k: [re.compile(p, re.I) for p in ex.get(k, [])] for k in ("titre", "categorie", "lien")}
+
+
+def est_pub(regles, titre, categories, lien):
+    if any(r.search(titre) for r in regles["titre"]):
+        return True
+    if any(r.search(c) for r in regles["categorie"] for c in categories):
+        return True
+    return any(r.search(urlparse(lien).path) for r in regles["lien"])
+
+
+def collecter():
+    with open(CONFIG, encoding="utf-8") as f:
+        cfg = json.load(f)
+    reg = cfg.get("reglages", {})
+    regles = compiler_regles(cfg)
+    limite = datetime.now(timezone.utc) - timedelta(days=reg.get("jours", 4))
+    maxi = reg.get("max_par_source", 40)
+
+    def une(source):
+        try:
+            arts, ecartes = lire_flux(source, regles, limite, maxi)
+            return source, arts, ecartes, None
+        except Exception as e:                                # un flux en panne n'arrête pas les autres
+            return source, [], 0, "%s: %s" % (e.__class__.__name__, str(e)[:120])
+
+    with ThreadPoolExecutor(8) as ex:
+        resultats = list(ex.map(une, cfg["flux"]))
+
+    articles, vus, sources = [], set(), []
+    for source, arts, ecartes, erreur in resultats:
+        sources.append({"nom": source["nom"], "section": source["section"], "ok": erreur is None,
+                        "nb": len(arts), "ecartes": ecartes, "erreur": erreur})
+        for a in arts:
+            if a["id"] not in vus:
+                vus.add(a["id"])
+                articles.append(a)
+    articles.sort(key=lambda a: a["date"], reverse=True)
+
+    # contenus complets : un fichier par article, échangé d'un bloc
+    dossier = os.path.join(PUBLIC, "contenu")
+    tmp, ancien = dossier + ".tmp", dossier + ".ancien"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    for a in articles:
+        c = a.pop("_contenu")
+        if c:
+            with open(os.path.join(tmp, a["id"] + ".html"), "w", encoding="utf-8") as f:
+                f.write(c)
+
+    donnees = {
+        "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "sections": cfg.get("sections") or sorted({s["section"] for s in cfg["flux"]}),
+        "sources": sources,
+        "articles": articles,
+    }
+    chemin = os.path.join(PUBLIC, "articles.json")
+    with open(chemin + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(donnees, f, ensure_ascii=False, separators=(",", ":"))
+
+    shutil.rmtree(ancien, ignore_errors=True)
+    if os.path.exists(dossier):
+        os.rename(dossier, ancien)
+    os.rename(tmp, dossier)
+    os.replace(chemin + ".tmp", chemin)
+    shutil.rmtree(ancien, ignore_errors=True)
+
+    pannes = [s for s in sources if not s["ok"]]
+    print("[%s] %d articles, %d éléments promo écartés%s" % (
+        time.strftime("%H:%M"), len(articles), sum(s["ecartes"] for s in sources),
+        (", en panne : " + ", ".join(s["nom"] for s in pannes)) if pannes else ""), flush=True)
+    return donnees
+
+
+# ------------------------------------------------------------------- serveur
+
+verrou = threading.Lock()
+dernier = [0.0]
+
+
+def rafraichir():
+    with verrou:                       # deux demandes simultanées n'en font qu'une
+        if time.time() - dernier[0] < 60:
+            return
+        collecter()
+        dernier[0] = time.time()
+
+
+class Gestionnaire(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/rafraichir":
+            self.send_error(404)
+            return
+        try:
+            rafraichir()
+            self.send_response(204)
+        except Exception as e:
+            self.send_response(500)
+            print("Erreur de collecte :", e, file=sys.stderr)
+        self.end_headers()
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def adresse_locale():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))           # aucun paquet n'est envoyé
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+def servir(port):
+    rafraichir()
+
+    def boucle():
+        with open(CONFIG, encoding="utf-8") as f:
+            minutes = json.load(f).get("reglages", {}).get("rafraichir_minutes", 15)
+        while True:
+            time.sleep(minutes * 60)
+            try:
+                rafraichir()
+            except Exception as e:
+                print("Erreur de collecte :", e, file=sys.stderr)
+
+    threading.Thread(target=boucle, daemon=True).start()
+    serveur = ThreadingHTTPServer(("0.0.0.0", port), partial(Gestionnaire, directory=PUBLIC))
+    ip = adresse_locale()
+    print("\nFil actu prêt :")
+    print("  sur ce Mac        http://localhost:%d" % port)
+    if ip:
+        print("  sur le téléphone  http://%s:%d   (même wifi)" % (ip, port))
+    print("Ctrl+C pour arrêter.\n", flush=True)
+    try:
+        serveur.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("commande", nargs="?", default="servir", choices=["servir", "collecter"])
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8642)))
+    args = p.parse_args()
+    if args.commande == "collecter":
+        collecter()
+    else:
+        servir(args.port)
