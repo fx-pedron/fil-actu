@@ -414,8 +414,8 @@ function rendreFlux() {
     const regler = document.createElement("button");
     regler.type = "button";
     regler.className = "g-lien";
-    regler.textContent = "Rubriques";
-    regler.setAttribute("aria-label", `Mots de rubrique de ${section}`);
+    regler.textContent = "Mots clés";
+    regler.setAttribute("aria-label", `Mots clés de ${section}`);
     regler.addEventListener("click", () => reglerSection(section, mots));
     tete.append(h, regler);
     if (!liste.length && d.sections.length > 1) {
@@ -429,7 +429,7 @@ function rendreFlux() {
     }
     const rub = document.createElement("p");
     rub.className = "g-rubrique";
-    rub.textContent = mots.length ? `Range aussi les rubriques : ${mots.join(", ")}`
+    rub.textContent = mots.length ? `Mots clés : ${mots.join(", ")}`
       : liste.length ? "" : "Aucun flux pour l’instant.";
     rub.hidden = !rub.textContent;
     const ul = document.createElement("ul");
@@ -508,10 +508,10 @@ async function changerSections(corps, message) {
 }
 
 async function reglerSection(nom, mots) {
-  const t = prompt(`Mots de rubrique de « ${nom} », séparés par des virgules (vide pour aucun) :`, mots.join(", "));
+  const t = prompt(`Mots clés de « ${nom} », séparés par des virgules (vide pour aucun) :`, mots.join(", "));
   if (t === null) return;
   await changerSections({ action: "regler_section", nom, mots: t },
-    `Rubriques de ${nom} enregistrées. Les articles seront rangés d’ici 1 à 2 minutes.`);
+    `Mots clés de ${nom} enregistrés. Les articles seront rangés d’ici 1 à 2 minutes.`);
 }
 
 async function retirerSection(nom) {
