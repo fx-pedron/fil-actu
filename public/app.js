@@ -385,6 +385,7 @@ function annoncer(texte, erreur) {
   p.textContent = texte;
   p.classList.toggle("erreur", !!erreur);
   p.hidden = !texte;
+  if (texte) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); // les formulaires sont en bas
 }
 
 function rendreFlux() {
@@ -430,12 +431,118 @@ function rendreFlux() {
     conteneur.append(h, ul);
   }
 
-  const f = $("#g-ajout").elements;
-  if (!f.section.options.length) {
+  for (const form of [$("#g-ajout"), $("#g-lot")]) {
+    const f = form.elements;
+    if (f.section.options.length) continue;
     f.section.replaceChildren(...d.sections.map((s) => new Option(s, s)));
     f.lieu.replaceChildren(new Option("Aucun", ""), ...(d.lieux || []).map((l) => new Option(l, l)));
   }
 }
+
+// ------------------------------------------------------------------ ajout par lot
+
+// « Thème », « theme », « THÈME » : on compare sans casse ni accents
+const plat = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const parmi = (t, liste) => liste.find((x) => plat(x) === plat(t));
+const nomDepuisUrl = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+
+// liste collée → [{nom, url, section, lieu}] ; JSON (réponse d'IA) ou une ligne par flux
+function lireLot(texte, defauts) {
+  const d = etat.donnees;
+  const sections = d.sections, lieux = d.lieux || [];
+  const propre = texte.replace(/```[a-z]*\n?/gi, "").trim();
+  const sortie = [];
+  const ajouter = (nom, url, section, lieu) => {
+    url = String(url || "").trim();
+    if (!url) return;
+    sortie.push({
+      nom: String(nom || "").trim() || nomDepuisUrl(url),
+      url,
+      section: parmi(section, sections) || defauts.section,
+      lieu: parmi(lieu, lieux) || defauts.lieu,
+    });
+  };
+
+  if (/^[\[{]/.test(propre)) {
+    let donnees;
+    try {
+      donnees = JSON.parse(propre);
+    } catch {
+      throw new Error("La liste ressemble à du JSON mais n’est pas valide.");
+    }
+    const liste = Array.isArray(donnees) ? donnees : donnees.flux || donnees.feeds || [donnees];
+    for (const o of liste) {
+      if (!o || typeof o !== "object") continue;
+      ajouter(o.nom ?? o.name ?? o.titre ?? o.title, o.url ?? o.rss ?? o.feed ?? o.lien ?? o.link,
+        o.section ?? o.theme ?? o.thème ?? o.category, o.lieu ?? o.location ?? o.region);
+    }
+    return sortie;
+  }
+
+  for (const ligne of propre.split("\n")) {
+    const l = ligne.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim();   // puces et numéros de liste
+    const url = (l.match(/https?:\/\/[^\s|;,<>"]+/) || [])[0];
+    if (!url) continue;
+    let nom = "", section = "", lieu = "";
+    for (const morceau of l.replace(url, "|").split(/\s*[|;\t]\s*|\s+[–—-]\s+/)) {
+      const m = morceau.replace(/[*_`<>()[\]]/g, "").replace(/:$/, "").trim();
+      if (!m) continue;
+      if (!section && parmi(m, sections)) section = m;
+      else if (!lieu && parmi(m, lieux)) lieu = m;
+      else if (!nom) nom = m;
+    }
+    ajouter(nom, url, section, lieu);
+  }
+  return sortie;
+}
+
+$("#g-consigne").addEventListener("click", async () => {
+  const d = etat.donnees;
+  const consigne = [
+    "Propose-moi des flux RSS d’actualité sur : [à compléter].",
+    "Réponds uniquement par une liste JSON, sans texte autour, de la forme :",
+    '[{"nom": "Nom du média", "url": "https://…", "section": "…", "lieu": "…"}]',
+    `« section » doit être l’un de : ${d.sections.join(", ")}.`,
+    `« lieu » est l’un de : ${(d.lieux || []).join(", ")} ; laisse-le vide s’il ne s’applique pas.`,
+    "Ne donne que des adresses de flux RSS ou Atom qui existent vraiment, pas des pages web.",
+  ].join("\n");
+  try {
+    await navigator.clipboard.writeText(consigne);
+    annoncer("Consigne copiée : colle-la dans ton IA, complète le sujet, puis colle sa réponse dans la liste.");
+  } catch {
+    const zoneListe = $("#g-lot").elements.liste;
+    zoneListe.value = consigne;
+    zoneListe.select();
+    annoncer("Copie impossible ici : la consigne est dans la liste, copie-la à la main.", true);
+  }
+});
+
+$("#g-lot").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  let lot;
+  try {
+    lot = lireLot(f.liste.value, { section: f.section.value, lieu: f.lieu.value });
+  } catch (err) {
+    return annoncer(err.message, true);
+  }
+  if (!lot.length) return annoncer("Aucune adresse https:// trouvée dans la liste.", true);
+  for (const x of lot) if (!x.lieu) delete x.lieu;
+  annoncer(`Ajout de ${lot.length} flux…`);
+  try {
+    const rep = await demanderServeur({ action: "ajouter_lot", flux: lot });
+    etat.ajoutes.push(...rep.ajoutes);
+    stock.ecrire("ajoutes", etat.ajoutes);
+    const refus = rep.refuses.map((r) => `${r.nom} (${r.raison.replace(/\.$/, "").toLowerCase()})`);
+    annoncer(`${rep.ajoutes.length} flux ajouté${rep.ajoutes.length > 1 ? "s" : ""}, leurs articles arrivent d’ici 1 à 2 minutes.`
+      + (refus.length ? ` Pas ajoutés : ${refus.join(", ")}.` : ""));
+    f.liste.value = "";
+    rendreFlux();
+    suivreCollecte();
+  } catch (err) {
+    annoncer(err.message, true);
+  }
+});
 
 // la modification passe par la fonction serveur (functions/api/flux.js), qui détient la clé GitHub
 async function demanderServeur(corps) {
@@ -452,6 +559,7 @@ async function demanderServeur(corps) {
   if (r.status === 404 || r.status === 405) throw new Error("La gestion des flux n’est disponible que sur la version en ligne.");
   const rep = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(rep.erreur || `Le serveur a répondu ${r.status}.`);
+  return rep;
 }
 
 function suivreCollecte() {

@@ -86,6 +86,22 @@
         <button type="submit" class="bouton">Ajouter</button>
       </form>
 
+      <details class="g-lot">
+        <summary>Ajouter plusieurs flux d’un coup</summary>
+        <form id="g-lot" class="g-form" novalidate>
+          <p class="g-aide">Un flux par ligne : <code>Nom | adresse | Thème | Lieu</code>. Le thème et le lieu sont facultatifs, sinon ceux choisis plus bas s’appliquent. Une liste JSON, comme en rend une IA, marche aussi.</p>
+          <button id="g-consigne" type="button" class="g-secondaire">Copier une consigne pour une IA</button>
+          <label>Liste
+            <textarea name="liste" rows="8" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Semana | https://www.semana.com/…/rss | Généraliste | Colombie"></textarea>
+          </label>
+          <div class="g-ligne">
+            <label>Thème par défaut <select name="section"></select></label>
+            <label>Lieu par défaut <select name="lieu"></select></label>
+          </div>
+          <button type="submit" class="bouton">Ajouter la liste</button>
+        </form>
+      </details>
+
     </div>
   </section>
 

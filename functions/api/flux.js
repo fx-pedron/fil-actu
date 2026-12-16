@@ -36,31 +36,77 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (demande.action === "ajouter") {
-      const f = demande.flux || {};
-      const entree = {
-        nom: String(f.nom || "").trim().slice(0, 80),
-        section: String(f.section || ""),
-        url: String(f.url || "").trim(),
-      };
-      if (!/^https?:\/\/\S+\.\S+/.test(entree.url)) throw new Erreur("L’adresse doit commencer par https://", 400);
-      if (!entree.nom) throw new Erreur("Donne un nom au flux.", 400);
-      if (f.lieu) entree.lieu = String(f.lieu);
+      const entree = nettoyer(demande.flux);
       await modifierFlux(env, compte, `${compte} : ajoute le flux ${entree.nom}`, (cfg) => {
-        if (!cfg.sections.includes(entree.section)) throw new Erreur("Thème inconnu.", 400);
-        if (entree.lieu && !(cfg.lieux?.ordre || []).includes(entree.lieu)) throw new Erreur("Lieu inconnu.", 400);
-        if (cfg.flux.some((x) => x.nom === entree.nom || x.url === entree.url))
-          throw new Erreur("Ce flux est déjà dans la liste.", 409);
-        let i = -1;
-        cfg.flux.forEach((x, j) => { if (x.section === entree.section) i = j; });
-        cfg.flux.splice(i < 0 ? cfg.flux.length : i + 1, 0, entree); // rangé avec son thème
+        const raison = refus(cfg, entree);
+        if (raison) throw new Erreur(raison, raison.startsWith("Déjà") ? 409 : 400);
+        ranger(cfg, entree);
       });
       return reponse({ ok: true });
+    }
+
+    // plusieurs flux d'un coup (liste collée, générée par une IA…) : un seul commit,
+    // chaque flux est vérifié à part et les refus n'empêchent pas les autres
+    if (demande.action === "ajouter_lot") {
+      const lot = Array.isArray(demande.flux) ? demande.flux : [];
+      if (!lot.length) throw new Erreur("La liste est vide.", 400);
+      if (lot.length > MAX_LOT) throw new Erreur(`${MAX_LOT} flux au plus par envoi.`, 400);
+      const ajoutes = [], refuses = [];
+      await modifierFlux(env, compte, () => `${compte} : ajoute ${ajoutes.length} flux`, (cfg) => {
+        for (const brut of lot) {
+          let entree;
+          try {
+            entree = nettoyer(brut);
+          } catch (e) {
+            refuses.push({ nom: String(brut?.nom || brut?.url || "?").slice(0, 80), raison: e.message });
+            continue;
+          }
+          const raison = refus(cfg, entree);
+          if (raison) refuses.push({ nom: entree.nom, raison });
+          else {
+            ranger(cfg, entree);
+            ajoutes.push(entree);
+          }
+        }
+        if (!ajoutes.length) throw new Erreur("Aucun flux ajouté : " + refuses.map((r) => `${r.nom} (${r.raison})`).join(", "), 409);
+      });
+      return reponse({ ok: true, ajoutes, refuses });
     }
 
     return reponse({ erreur: "Action inconnue." }, 400);
   } catch (e) {
     return reponse({ erreur: e.message || "Erreur inattendue." }, e.statut || 500);
   }
+}
+
+const MAX_LOT = 50;
+
+function nettoyer(f) {
+  f = f || {};
+  const entree = {
+    nom: String(f.nom || "").trim().slice(0, 80),
+    section: String(f.section || ""),
+    url: String(f.url || "").trim(),
+  };
+  if (!/^https?:\/\/\S+\.\S+/.test(entree.url)) throw new Erreur("L’adresse doit commencer par https://", 400);
+  if (!entree.nom) throw new Erreur("Donne un nom au flux.", 400);
+  if (f.lieu) entree.lieu = String(f.lieu);
+  return entree;
+}
+
+// pourquoi ce flux ne peut pas entrer dans la liste, ou rien
+function refus(cfg, entree) {
+  if (!cfg.sections.includes(entree.section)) return "Thème inconnu.";
+  if (entree.lieu && !(cfg.lieux?.ordre || []).includes(entree.lieu)) return "Lieu inconnu.";
+  if (cfg.flux.some((x) => x.nom === entree.nom || x.url === entree.url)) return "Déjà dans la liste.";
+  return null;
+}
+
+// rangé avec son thème, après le dernier flux du même thème
+function ranger(cfg, entree) {
+  let i = -1;
+  cfg.flux.forEach((x, j) => { if (x.section === entree.section) i = j; });
+  cfg.flux.splice(i < 0 ? cfg.flux.length : i + 1, 0, entree);
 }
 
 // ------------------------------------------------------------------ GitHub
@@ -88,6 +134,7 @@ async function modifierFlux(env, compte, message, changer) {
   const fichier = await github(env, chemin);
   const cfg = JSON.parse(base64Lire(fichier.content));
   changer(cfg);
+  if (typeof message === "function") message = message();
   await github(env, chemin, {
     method: "PUT",
     body: JSON.stringify({ message, content: base64Ecrire(formater(cfg)), sha: fichier.sha }),
