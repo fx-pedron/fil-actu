@@ -1,9 +1,9 @@
 {
-  "name": "Fil — actualité sans pub",
-  "short_name": "Fil",
+  "name": "Actu — actualité sans pub",
+  "short_name": "Actu",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f6f4ef",
-  "theme_color": "#f6f4ef",
+  "background_color": "#F2F4F6",
+  "theme_color": "#F2F4F6",
   "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

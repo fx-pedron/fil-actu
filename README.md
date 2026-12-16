@@ -1,4 +1,4 @@
-# Fil — actualité sans pub
+# Actu — actualité sans pub
 
 Agrège des flux RSS/Atom dans une seule interface : même mise en page pour toutes les sources, aucun script ni pub tiers, articles lisibles en entier dans l'app quand le flux les fournit.
 

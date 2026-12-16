@@ -1,11 +1,12 @@
 :root {
-  --fond: #f6f4ef;
+  --fond: #F2F4F6;
   --carte: #ffffff;
   --encre: #1b1b1a;
   --encre-2: #55534f;
   --encre-3: #8a8780;
   --encre-lu: #8a8780;
-  --filet: #e3dfd6;
+  --filet: #DEE2E7;
+  --source: #5E5B73;
   --accent: #a3261c;
   --accent-fond: #f3e3df;
   --serif: "Iowan Old Style", "Charter", Georgia, "Times New Roman", serif;
@@ -21,6 +22,7 @@
     --encre-3: #7f7c76;
     --encre-lu: #7f7c76;
     --filet: #2d2c2a;
+    --source: #B4B1C8;
     --accent: #ff8f80;
     --accent-fond: #3a2522;
   }
@@ -46,16 +48,32 @@ button, input { font: inherit; color: inherit; }
 }
 .barre { display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px; max-width: 760px; margin: 0 auto; }
 .barre h1 { font: 700 26px/1 var(--serif); margin: 0; letter-spacing: -0.02em; }
-#recherche {
-  flex: 1; min-width: 0;
-  background: var(--carte); border: 1px solid var(--filet); border-radius: 10px;
-  padding: 7px 10px; font-size: 15px;
+.barre h1 { margin-right: auto; }
+
+/* boutons ronds : rafraîchir, et la loupe qui s'ouvre en champ */
+.rond {
+  flex: none; display: grid; place-items: center;
+  width: 38px; height: 38px; padding: 0; border-radius: 19px;
+  border: 1px solid var(--filet); background: var(--carte); color: var(--encre); cursor: pointer;
 }
-#rafraichir {
-  width: 38px; height: 38px; border-radius: 50%;
-  border: 1px solid var(--filet); background: var(--carte); font-size: 18px; cursor: pointer;
+.rond svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#rafraichir.tourne svg { animation: tourne 0.9s linear infinite; }
+
+.recherche {
+  flex: 0 0 38px; min-width: 38px; height: 38px;
+  display: flex; align-items: center; overflow: hidden;
+  border: 1px solid var(--filet); border-radius: 19px; background: var(--carte);
+  transition: flex-grow 0.22s ease;
 }
-#rafraichir.tourne { animation: tourne 0.9s linear infinite; }
+.recherche .rond { border: 0; background: none; width: 36px; height: 36px; }
+.recherche input {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; background: none; outline: none; padding: 0 14px 0 0; font-size: 15px;
+  visibility: hidden;
+}
+.recherche.ouverte { flex-grow: 1; }
+.recherche.ouverte input { visibility: visible; }
+.recherche:focus-within { border-color: var(--encre-3); }
 @keyframes tourne { to { transform: rotate(360deg); } }
 
 .puces {
@@ -85,7 +103,7 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
   background: none; border-top: 0; border-left: 0; border-right: 0;
 }
 .meta { font-size: 12.5px; color: var(--encre-3); margin: 0 0 4px; }
-.meta .src { color: var(--accent); font-weight: 600; }
+.meta .src { color: var(--source); font-weight: 600; }
 .carte h3 { font: 600 17px/1.25 var(--serif); margin: 0 0 6px; color: var(--encre); }
 @media (min-width: 600px) { .carte h3 { font-size: 19px; } }
 .carte p.resume {

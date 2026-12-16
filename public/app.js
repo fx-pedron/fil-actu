@@ -262,7 +262,37 @@ window.addEventListener("popstate", (e) => {
 
 $("#fermer").addEventListener("click", () => history.back());
 $("#rafraichir").addEventListener("click", rafraichir);
-$("#recherche").addEventListener("input", (e) => {
+// recherche : la loupe ronde s'ouvre en champ, et se referme vide
+const zone = $("#zone-recherche");
+const champ = $("#recherche");
+const loupe = $("#loupe");
+function basculerRecherche(ouvrir) {
+  zone.classList.toggle("ouverte", ouvrir);
+  loupe.setAttribute("aria-expanded", String(ouvrir));
+  champ.tabIndex = ouvrir ? 0 : -1;
+  if (ouvrir) champ.focus();
+  else {
+    champ.blur();
+    if (champ.value) {
+      champ.value = "";
+      etat.q = "";
+      rendre();
+    }
+  }
+}
+loupe.addEventListener("mousedown", (e) => e.preventDefault()); // garde le focus dans le champ
+loupe.addEventListener("click", () => {
+  if (!zone.classList.contains("ouverte")) basculerRecherche(true);
+  else if (!champ.value) basculerRecherche(false);
+  else champ.focus();
+});
+champ.addEventListener("blur", () => {
+  if (!champ.value) basculerRecherche(false);
+});
+champ.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") basculerRecherche(false);
+});
+champ.addEventListener("input", (e) => {
   etat.q = e.target.value;
   rendre();
 });

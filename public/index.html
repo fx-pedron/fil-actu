@@ -6,21 +6,28 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src https: http: data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Fil">
+  <meta name="apple-mobile-web-app-title" content="Actu">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
-  <title>Fil</title>
+  <title>Actu</title>
 </head>
 <body>
   <header class="entete">
     <div class="barre">
-      <h1>Fil</h1>
-      <input id="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher dans les titres">
-      <button id="rafraichir" type="button" aria-label="Rafraîchir">↻</button>
+      <h1>Actu</h1>
+      <div id="zone-recherche" class="recherche">
+        <button id="loupe" class="rond" type="button" aria-label="Rechercher" aria-expanded="false" aria-controls="recherche">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        </button>
+        <input id="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher dans les titres" tabindex="-1">
+      </div>
+      <button id="rafraichir" class="rond" type="button" aria-label="Rafraîchir">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>
+      </button>
     </div>
     <nav id="sections" class="puces" aria-label="Sections"></nav>
     <nav id="sources" class="puces puces-sources" aria-label="Sources"></nav>
