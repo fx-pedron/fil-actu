@@ -18,7 +18,14 @@
 <body>
   <header class="entete">
     <div class="barre">
-      <h1>Actu</h1>
+      <div class="titre">
+        <h1>Actu</h1>
+        <label class="lieu">
+          <span id="lieu-texte" aria-hidden="true">Partout</span>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+          <select id="lieu" aria-label="Localisation"><option>Partout</option></select>
+        </label>
+      </div>
       <div id="zone-recherche" class="recherche">
         <button id="loupe" class="rond" type="button" aria-label="Rechercher" aria-expanded="false" aria-controls="recherche">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
@@ -30,7 +37,6 @@
       </button>
     </div>
     <nav id="sections" class="puces" aria-label="Sections"></nav>
-    <nav id="lieux" class="puces puces-lieux" aria-label="Localisation"></nav>
     <nav id="sources" class="puces puces-sources" aria-label="Sources"></nav>
   </header>
 

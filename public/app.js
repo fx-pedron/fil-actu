@@ -67,30 +67,21 @@ function rendrePuces() {
       })
     )
   );
-  const lieux = $("#lieux");
-  lieux.replaceChildren(
-    ...["Partout", ...(d.lieux || [])].map((l) =>
-      puce(l, l === etat.lieu, () => {
-        etat.lieu = l;
-        etat.source = null;
-        // un thème vide pour ce lieu (ex. Tech & design à Redon) : on repasse sur Tout
-        if (!d.articles.some((a) => (etat.section === "Tout" || a.section === etat.section) && dansLieu(a)))
-          etat.section = "Tout";
-        stock.ecrire("lieu", l);
-        stock.ecrire("section", etat.section);
-        rendre();
-        window.scrollTo(0, 0);
-      })
-    )
-  );
+  // lieu : un simple texte avec chevron sous le titre (select natif, liste système sur téléphone)
+  const lieu = $("#lieu");
+  const choix = ["Partout", ...(d.lieux || [])];
+  if (lieu.options.length !== choix.length) {
+    lieu.replaceChildren(...choix.map((l) => new Option(l, l)));
+  }
+  lieu.value = etat.lieu;
+  $("#lieu-texte").textContent = etat.lieu;
 
   // garde la puce active visible quand la rangée déborde
-  for (const rangee of [sections, lieux]) {
-    const active = rangee.querySelector('[aria-pressed="true"]');
-    if (!active) continue;
-    const g = active.offsetLeft - rangee.offsetLeft, dr = g + active.offsetWidth;
-    if (g < rangee.scrollLeft || dr > rangee.scrollLeft + rangee.clientWidth)
-      rangee.scrollLeft = g - 16;
+  const active = sections.querySelector('[aria-pressed="true"]');
+  if (active) {
+    const g = active.offsetLeft - sections.offsetLeft, dr = g + active.offsetWidth;
+    if (g < sections.scrollLeft || dr > sections.scrollLeft + sections.clientWidth)
+      sections.scrollLeft = g - 16;
   }
 
   // sources : seulement celles qui ont des articles dans le thème et le lieu choisis
@@ -291,6 +282,19 @@ window.addEventListener("popstate", (e) => {
 
 $("#fermer").addEventListener("click", () => history.back());
 $("#rafraichir").addEventListener("click", rafraichir);
+$("#lieu").addEventListener("change", (e) => {
+  const d = etat.donnees;
+  etat.lieu = e.target.value;
+  etat.source = null;
+  // un thème vide pour ce lieu (ex. Tech & design à Redon) : on repasse sur Tout
+  if (!d.articles.some((a) => (etat.section === "Tout" || a.section === etat.section) && dansLieu(a)))
+    etat.section = "Tout";
+  stock.ecrire("lieu", etat.lieu);
+  stock.ecrire("section", etat.section);
+  rendre();
+  window.scrollTo(0, 0);
+});
+
 // recherche : la loupe ronde s'ouvre en champ, et se referme vide
 const zone = $("#zone-recherche");
 const champ = $("#recherche");

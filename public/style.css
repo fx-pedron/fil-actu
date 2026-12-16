@@ -48,7 +48,19 @@ button, input { font: inherit; color: inherit; }
 }
 .barre { display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px; max-width: 760px; margin: 0 auto; }
 .barre h1 { font: 700 26px/1 var(--serif); margin: 0; letter-spacing: -0.02em; }
-.barre h1 { margin-right: auto; }
+.titre { margin-right: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+
+/* lieu : texte simple + chevron, sous le titre ; le select natif, transparent, capte le toucher */
+.lieu {
+  position: relative; display: inline-flex; align-items: center; gap: 4px;
+  color: var(--source); font: 500 14px/1.2 var(--sans); padding: 2px 0; cursor: pointer;
+}
+.lieu svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lieu select {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; appearance: none; -webkit-appearance: none; border: 0; font-size: 16px; cursor: pointer;
+}
+.lieu:focus-within { outline: 2px solid var(--source); outline-offset: 2px; border-radius: 4px; }
 
 /* boutons ronds : rafraîchir, et la loupe qui s'ouvre en champ */
 .rond {
@@ -86,9 +98,6 @@ button, input { font: inherit; color: inherit; }
   border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer; white-space: nowrap;
 }
 .puces button[aria-pressed="true"] { background: var(--encre); color: var(--fond); border-color: var(--encre); }
-.puces-lieux { padding-top: 0; }
-.puces-lieux button { font-size: 13px; padding: 4px 11px; }
-.puces-lieux button[aria-pressed="true"] { background: var(--source); color: var(--carte); border-color: var(--source); }
 .puces-sources button { font-size: 13px; padding: 3px 10px; }
 .puces-sources button[aria-pressed="true"] { background: var(--accent-fond); color: var(--accent); border-color: var(--accent); }
 .puces-sources:empty { display: none; }
