@@ -250,6 +250,11 @@ body.lecture { overflow: hidden; }
 .g-bloc { border-top: 1px solid var(--filet); padding-top: 16px; }
 .g-bloc + .g-bloc { margin-top: 16px; }
 .g-bloc > h2:first-child, #g-liste > .g-section:first-child { margin-top: 0; }
+/* titres des blocs d'ajout : de vrais titres, pas les étiquettes en capitales des catégories */
+.gestion .g-bloc > h2 {
+  font: 700 21px/1.2 var(--serif); letter-spacing: -0.01em; text-transform: none;
+  color: var(--encre); margin: 0 0 14px;
+}
 #g-liste:not([hidden]) + .g-bloc { border-top: 0; }   /* le trait du dernier flux sert de séparateur */
 .g-lot summary { cursor: pointer; font: 600 15px var(--sans); color: var(--encre); }
 .g-lot[open] summary { margin-bottom: 12px; }
