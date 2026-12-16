@@ -20,8 +20,12 @@ const etat = {
 // ------------------------------------------------------------------ données
 
 async function charger() {
-  const r = await fetch("articles.json?t=" + Date.now(), { cache: "no-store" });
-  if (!r.ok) throw new Error("articles.json introuvable");
+  // les articles du compte connecté (le serveur retrouve le compte à partir de la connexion)
+  const r = await fetch("api/articles?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(e.erreur || `erreur ${r.status}`);
+  }
   etat.donnees = await r.json();
   if (etat.section !== "Tout" && !etat.donnees.sections.includes(etat.section)) etat.section = "Tout";
   if (etat.lieu !== "Pour vous" && !(etat.donnees.lieux || []).includes(etat.lieu)) etat.lieu = "Pour vous";

@@ -4,6 +4,11 @@
     python3 fil_actu.py            lance le serveur (accessible depuis le téléphone en wifi)
     python3 fil_actu.py collecter  met à jour public/ une fois, sans serveur
 
+Un compte = un dossier comptes/<nom>/ avec son flux.json. La collecte produit
+public/donnees/<nom>/articles.json pour chacun ; les contenus complets (public/contenu/)
+sont communs. En ligne, une fonction Cloudflare ne sert à chaque personne que ses articles.
+En local, le serveur montre le compte COMPTE=<nom> (par défaut le premier).
+
 Aucune dépendance : bibliothèque standard Python 3.9+.
 """
 import argparse
@@ -29,7 +34,8 @@ from urllib.parse import urljoin, urlparse
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ICI, "public")
-CONFIG = os.path.join(ICI, "flux.json")
+COMPTES = os.path.join(ICI, "comptes")
+NOM_COMPTE = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
 UA = "Mozilla/5.0 (compatible; fil-actu/1.0; lecteur RSS personnel)"
 
 
@@ -239,8 +245,7 @@ def telecharger(url):
         return r.read()
 
 
-def lire_flux(source, regles, limite_date, maxi):
-    brut = telecharger(source["url"])
+def lire_flux(brut, source, regles, limite_date, maxi):
     racine = ET.fromstring(brut)
     elements = [e for e in racine.iter() if local(e.tag) in ("item", "entry")]
     articles, ecartes = [], 0
@@ -334,26 +339,35 @@ def est_pub(regles, titre, categories, lien):
     return any(r.search(urlparse(lien).path) for r in regles["lien"])
 
 
-def collecter():
-    with open(CONFIG, encoding="utf-8") as f:
-        cfg = json.load(f)
+def lister_comptes():
+    """Les comptes, dans l'ordre alphabétique : {nom: config}."""
+    comptes = {}
+    for nom in sorted(os.listdir(COMPTES)):
+        chemin = os.path.join(COMPTES, nom, "flux.json")
+        if NOM_COMPTE.match(nom) and os.path.isfile(chemin):
+            with open(chemin, encoding="utf-8") as f:
+                comptes[nom] = json.load(f)
+    if not comptes:
+        raise SystemExit("Aucun compte : crée comptes/<nom>/flux.json")
+    return comptes
+
+
+def collecter_compte(cfg, bruts):
     reg = cfg.get("reglages", {})
     regles = compiler_regles(cfg)
     limite = datetime.now(timezone.utc) - timedelta(days=reg.get("jours", 4))
     maxi = reg.get("max_par_source", 40)
 
-    def une(source):
-        try:
-            arts, ecartes = lire_flux(source, regles, limite, maxi)
-            return source, arts, ecartes, None
-        except Exception as e:                                # un flux en panne n'arrête pas les autres
-            return source, [], 0, "%s: %s" % (e.__class__.__name__, str(e)[:120])
-
-    with ThreadPoolExecutor(8) as ex:
-        resultats = list(ex.map(une, cfg["flux"]))
-
     articles, vus, sources = [], {}, []
-    for source, arts, ecartes, erreur in resultats:
+    for source in cfg["flux"]:
+        arts, ecartes, erreur = [], 0, None
+        try:
+            brut = bruts[source["url"]]
+            if isinstance(brut, Exception):
+                raise brut
+            arts, ecartes = lire_flux(brut, source, regles, limite, maxi)
+        except Exception as e:                                # un flux en panne n'arrête pas les autres
+            erreur = "%s: %s" % (e.__class__.__name__, str(e)[:120])
         sources.append({"nom": source["nom"], "section": source["section"], "url": source["url"],
                         "lieu": source.get("lieu"), "ok": erreur is None,
                         "nb": len(arts), "ecartes": ecartes, "erreur": erreur})
@@ -366,40 +380,77 @@ def collecter():
                 deja["lieux"] = completer_lieux(regles["lieux"], set(deja["lieux"]) | set(a["lieux"]))
     articles.sort(key=lambda a: a["date"], reverse=True)
 
-    # contenus complets : un fichier par article, échangé d'un bloc
-    dossier = os.path.join(PUBLIC, "contenu")
-    tmp, ancien = dossier + ".tmp", dossier + ".ancien"
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
-    for a in articles:
-        c = a.pop("_contenu")
-        if c:
-            with open(os.path.join(tmp, a["id"] + ".html"), "w", encoding="utf-8") as f:
-                f.write(c)
-
-    donnees = {
+    return {
         "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sections": cfg.get("sections") or sorted({s["section"] for s in cfg["flux"]}),
         "lieux": regles["lieux"]["ordre"],
         "sources": sources,
         "articles": articles,
     }
-    chemin = os.path.join(PUBLIC, "articles.json")
-    with open(chemin + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(donnees, f, ensure_ascii=False, separators=(",", ":"))
 
+
+def echanger(dossier, remplir):
+    """Remplit un dossier neuf puis le met à la place de l'ancien d'un bloc."""
+    tmp, ancien = dossier + ".tmp", dossier + ".ancien"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    remplir(tmp)
     shutil.rmtree(ancien, ignore_errors=True)
     if os.path.exists(dossier):
         os.rename(dossier, ancien)
     os.rename(tmp, dossier)
-    os.replace(chemin + ".tmp", chemin)
     shutil.rmtree(ancien, ignore_errors=True)
 
-    pannes = [s for s in sources if not s["ok"]]
-    print("[%s] %d articles, %d éléments promo écartés%s" % (
-        time.strftime("%H:%M"), len(articles), sum(s["ecartes"] for s in sources),
-        (", en panne : " + ", ".join(s["nom"] for s in pannes)) if pannes else ""), flush=True)
-    return donnees
+
+def collecter():
+    comptes = lister_comptes()
+
+    # chaque adresse n'est téléchargée qu'une fois, même suivie par plusieurs comptes
+    urls = sorted({s["url"] for cfg in comptes.values() for s in cfg["flux"]})
+
+    def une(url):
+        try:
+            return url, telecharger(url)
+        except Exception as e:
+            return url, e
+
+    with ThreadPoolExecutor(8) as ex:
+        bruts = dict(ex.map(une, urls))
+
+    resultats = {nom: collecter_compte(cfg, bruts) for nom, cfg in comptes.items()}
+
+    # contenus complets : un fichier par article, communs à tous les comptes
+    contenus = {}
+    for donnees in resultats.values():
+        for a in donnees["articles"]:
+            c = a.pop("_contenu")
+            if c:
+                contenus[a["id"]] = c
+
+    def ecrire_contenus(tmp):
+        for id_, c in contenus.items():
+            with open(os.path.join(tmp, id_ + ".html"), "w", encoding="utf-8") as f:
+                f.write(c)
+
+    def ecrire_donnees(tmp):
+        for nom, donnees in resultats.items():
+            os.makedirs(os.path.join(tmp, nom))
+            with open(os.path.join(tmp, nom, "articles.json"), "w", encoding="utf-8") as f:
+                json.dump(donnees, f, ensure_ascii=False, separators=(",", ":"))
+
+    echanger(os.path.join(PUBLIC, "contenu"), ecrire_contenus)
+    echanger(os.path.join(PUBLIC, "donnees"), ecrire_donnees)
+    ancien = os.path.join(PUBLIC, "articles.json")      # ancienne version, un seul compte
+    if os.path.exists(ancien):
+        os.remove(ancien)
+
+    for nom, donnees in resultats.items():
+        sources = donnees["sources"]
+        pannes = [s for s in sources if not s["ok"]]
+        print("[%s] %s : %d articles, %d éléments promo écartés%s" % (
+            time.strftime("%H:%M"), nom, len(donnees["articles"]), sum(s["ecartes"] for s in sources),
+            (", en panne : " + ", ".join(s["nom"] for s in pannes)) if pannes else ""), flush=True)
+    return resultats
 
 
 # ------------------------------------------------------------------- serveur
@@ -417,6 +468,17 @@ def rafraichir():
 
 
 class Gestionnaire(SimpleHTTPRequestHandler):
+    compte = None
+
+    def do_GET(self):
+        chemin = urlparse(self.path).path
+        if chemin == "/api/articles":           # comme en ligne : les articles du compte connecté
+            self.path = "/donnees/%s/articles.json" % self.compte
+        elif chemin.startswith("/donnees/"):     # jamais en direct, comme en ligne
+            self.send_error(404)
+            return
+        super().do_GET()
+
     def do_POST(self):
         if self.path != "/api/rafraichir":
             self.send_error(404)
@@ -449,11 +511,15 @@ def adresse_locale():
 
 
 def servir(port):
+    comptes = lister_comptes()
+    compte = os.environ.get("COMPTE") or next(iter(comptes))
+    if compte not in comptes:
+        raise SystemExit("Compte inconnu : %s (comptes : %s)" % (compte, ", ".join(comptes)))
+    Gestionnaire.compte = compte
     rafraichir()
 
     def boucle():
-        with open(CONFIG, encoding="utf-8") as f:
-            minutes = json.load(f).get("reglages", {}).get("rafraichir_minutes", 15)
+        minutes = comptes[compte].get("reglages", {}).get("rafraichir_minutes", 15)
         while True:
             time.sleep(minutes * 60)
             try:
@@ -464,7 +530,7 @@ def servir(port):
     threading.Thread(target=boucle, daemon=True).start()
     serveur = ThreadingHTTPServer(("0.0.0.0", port), partial(Gestionnaire, directory=PUBLIC))
     ip = adresse_locale()
-    print("\nFil actu prêt :")
+    print("\nFil actu prêt, compte « %s » :" % compte)
     print("  sur ce Mac        http://localhost:%d" % port)
     if ip:
         print("  sur le téléphone  http://%s:%d   (même wifi)" % (ip, port))

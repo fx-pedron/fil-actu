@@ -11,3 +11,4 @@ ACCESS_TEAM_DOMAIN = "red-mouse-de40.cloudflareaccess.com"
 # Secrets, à saisir dans Cloudflare (projet fil-actu → Settings → Variables and Secrets), jamais ici :
 #   ACCESS_AUD    « Application Audience (AUD) Tag » de l'application Access
 #   GITHUB_TOKEN  clé GitHub fine-grained, dépôt fil-actu seul, Contents : Read and write
+#   COMPTES       qui est qui : {"adresse@exemple.fr": "nom-du-compte", ...}, le nom étant le dossier comptes/<nom>/
