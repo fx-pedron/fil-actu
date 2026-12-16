@@ -7,6 +7,11 @@
   --encre-lu: #8a8780;
   --filet: #DEE2E7;
   --source: #5E5B73;
+  --tag-fond: #E4E6E8;
+  --tag-contour: #DCDEE0;
+  --tag-texte: #817E96;
+  --tag-actif-fond: #5E5B73;
+  --tag-actif-texte: #F2F4F6;
   --accent: #a3261c;
   --accent-fond: #f3e3df;
   --serif: "Iowan Old Style", "Charter", Georgia, "Times New Roman", serif;
@@ -23,6 +28,11 @@
     --encre-lu: #7f7c76;
     --filet: #2d2c2a;
     --source: #B4B1C8;
+    --tag-fond: #232327;
+    --tag-contour: #2E2E33;
+    --tag-texte: #9A97AE;
+    --tag-actif-fond: #B4B1C8;
+    --tag-actif-texte: #141414;
     --accent: #ff8f80;
     --accent-fond: #3a2522;
   }
@@ -98,9 +108,22 @@ button, input { font: inherit; color: inherit; }
   border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer; white-space: nowrap;
 }
 .puces button[aria-pressed="true"] { background: var(--encre); color: var(--fond); border-color: var(--encre); }
-.puces-sources button { font-size: 13px; padding: 3px 10px; }
-.puces-sources button[aria-pressed="true"] { background: var(--accent-fond); color: var(--accent); border-color: var(--accent); }
-.puces-sources:empty { display: none; }
+
+/* ---------- tags de source : sous la ligne de séparation, rectangulaires */
+.tags-sources {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  max-width: 760px; margin: 0 auto; padding: 12px 16px 0;
+}
+.tags-sources::-webkit-scrollbar { display: none; }
+.tags-sources:empty { display: none; }
+.tags-sources button {
+  flex: none; white-space: nowrap; cursor: pointer;
+  border-radius: 2px; padding: 4px 8px; font: 500 12.5px/1.2 var(--sans);
+  background: var(--tag-fond); border: 1px solid var(--tag-contour); color: var(--tag-texte);
+}
+.tags-sources button[aria-pressed="true"] {
+  background: var(--tag-actif-fond); border-color: var(--tag-actif-fond); color: var(--tag-actif-texte);
+}
 
 /* ---------- liste */
 main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
