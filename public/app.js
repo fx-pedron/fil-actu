@@ -481,6 +481,10 @@ $("#g-ajout").addEventListener("submit", async (e) => {
 
 $("#ouvrir-flux").addEventListener("click", () => ouvrirFlux());
 $("#fermer-flux").addEventListener("click", () => history.back());
+$("#fermer").addEventListener("click", () => {
+  if (history.state && history.state.article) history.back();
+  else fermer();
+});
 $("#lieu").addEventListener("change", (e) => {
   const d = etat.donnees;
   etat.lieu = e.target.value;
