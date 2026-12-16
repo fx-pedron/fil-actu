@@ -9,7 +9,7 @@ const stock = {
 const etat = {
   donnees: null,
   section: stock.lire("section", "Tout"),
-  lieu: stock.lire("lieu", "Partout"),
+  lieu: stock.lire("lieu", "Pour vous"),
   source: null,
   q: "",
   lus: new Set(stock.lire("lus", [])),
@@ -22,7 +22,7 @@ async function charger() {
   if (!r.ok) throw new Error("articles.json introuvable");
   etat.donnees = await r.json();
   if (etat.section !== "Tout" && !etat.donnees.sections.includes(etat.section)) etat.section = "Tout";
-  if (etat.lieu !== "Partout" && !(etat.donnees.lieux || []).includes(etat.lieu)) etat.lieu = "Partout";
+  if (etat.lieu !== "Pour vous" && !(etat.donnees.lieux || []).includes(etat.lieu)) etat.lieu = "Pour vous";
   rendre();
 }
 
@@ -59,7 +59,7 @@ function rendrePuces() {
       puce(s, s === etat.section, () => {
         etat.section = s;
         etat.source = null;
-        if (!d.articles.some((a) => (s === "Tout" || a.section === s) && dansLieu(a))) etat.lieu = "Partout";
+        if (!d.articles.some((a) => (s === "Tout" || a.section === s) && dansLieu(a))) etat.lieu = "Pour vous";
         stock.ecrire("section", s);
         stock.ecrire("lieu", etat.lieu);
         rendre();
@@ -69,7 +69,7 @@ function rendrePuces() {
   );
   // lieu : un simple texte avec chevron sous le titre (select natif, liste système sur téléphone)
   const lieu = $("#lieu");
-  const choix = ["Partout", ...(d.lieux || [])];
+  const choix = ["Pour vous", ...(d.lieux || [])];
   if (lieu.options.length !== choix.length) {
     lieu.replaceChildren(...choix.map((l) => new Option(l, l)));
   }
@@ -106,7 +106,7 @@ function rendrePuces() {
 }
 
 function dansLieu(a) {
-  return etat.lieu === "Partout" || (a.lieux || []).includes(etat.lieu);
+  return etat.lieu === "Pour vous" || (a.lieux || []).includes(etat.lieu);
 }
 
 function visibles() {
