@@ -387,13 +387,17 @@ function ouvrirFlux(depuisHistorique) {
   if (!depuisHistorique) history.pushState({ flux: true }, "", "#flux");
 }
 
+// toast en bas de l'écran ; « …» (en cours) reste affiché jusqu'au message suivant
+let minuterieToast = null;
 function annoncer(texte, erreur) {
   const p = $("#g-etat");
+  clearTimeout(minuterieToast);
   p.textContent = texte;
   p.classList.toggle("erreur", !!erreur);
   p.hidden = !texte;
-  if (texte) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); // les formulaires sont en bas
+  if (texte && !texte.endsWith("…")) minuterieToast = setTimeout(() => (p.hidden = true), erreur ? 9000 : 6000);
 }
+$("#g-etat").addEventListener("click", () => ($("#g-etat").hidden = true));
 
 function rendreFlux() {
   const d = etat.donnees;
