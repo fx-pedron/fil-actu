@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; connect-src 'self' https://api.github.com; img-src https: http: data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+        content="default-src 'self'; img-src https: http: data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
@@ -85,20 +85,6 @@
         <button type="submit" class="bouton">Ajouter</button>
       </form>
 
-      <details id="g-cle" class="g-cle">
-        <summary>Clé GitHub</summary>
-        <p>Les flux sont enregistrés dans <code>flux.json</code>, sur ton dépôt GitHub. Pour les modifier depuis l’app, il faut une clé d’accès : sur GitHub, <em>Settings → Developer settings → Fine-grained tokens</em>, accès au seul dépôt <strong id="g-depot"></strong>, permission <em>Contents : Read and write</em>.</p>
-        <p>La clé reste dans ce navigateur, sur cet appareil.</p>
-        <form id="g-cle-form" class="g-form">
-          <label>Clé
-            <input name="cle" type="password" autocomplete="off" placeholder="github_pat_…">
-          </label>
-          <div class="g-ligne">
-            <button type="submit" class="bouton">Enregistrer</button>
-            <button type="button" id="g-oublier" class="bouton-texte">Oublier la clé</button>
-          </div>
-        </form>
-      </details>
     </div>
   </section>
 

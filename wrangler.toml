@@ -1,0 +1,10 @@
+# Projet Cloudflare Pages « fil-actu »
+name = "fil-actu"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[vars]
+GITHUB_REPO = "fx-pedron/fil-actu"
+# À remplir une fois l'application Cloudflare Access créée (Zero Trust → Access → Applications) :
+ACCESS_TEAM_DOMAIN = ""   # ex. « monequipe.cloudflareaccess.com »
+ACCESS_AUD = ""           # « Application Audience (AUD) Tag » de l'application

@@ -9,15 +9,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: publier
   cancel-in-progress: false
 
 jobs:
-  collecter:
+  publier:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -26,18 +24,15 @@ jobs:
           python-version: "3.12"
       - name: Collecter les flux
         run: python3 fil_actu.py collecter
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/setup-node@v5
         with:
-          path: public
-
-  # tâche séparée, comme dans le modèle officiel : le site envoyé est bien enregistré avant la publication
-  publier:
-    needs: collecter
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
-    steps:
-      - id: deploiement
-        uses: actions/deploy-pages@v4
+          node-version: "22"
+      - name: Publier sur Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # crée le projet au premier passage (sans effet s'il existe déjà)
+          npx --yes wrangler@4 pages project create fil-actu --production-branch=main 2>/dev/null || true
+          # public/ = le site ; functions/ (à la racine) = la fonction de gestion des flux
+          npx --yes wrangler@4 pages deploy --branch=main --commit-dirty=true

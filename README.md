@@ -12,12 +12,16 @@ Le terminal affiche deux adresses : une pour ce Mac, une pour le téléphone (m�
 
 Les flux sont relus toutes les 15 minutes. Tirer la liste vers le bas recharge les derniers articles publiés.
 
-## Gérer les flux depuis l'app
+## En ligne : Cloudflare Pages + Access
 
-Le bouton liste (en haut à droite) ouvre la liste des flux : retirer, ajouter (adresse, nom, thème, lieu). L'app modifie `flux.json` sur GitHub, ce qui relance la collecte ; le site est à jour 1 à 2 minutes plus tard.
+GitHub Actions collecte les flux toutes les 15 minutes et publie `public/` (le site) et `functions/` (la gestion des flux) sur Cloudflare Pages, projet `fil-actu`. Cloudflare Access ferme le site : seules les adresses e-mail autorisées s'y connectent.
 
-Il faut une clé GitHub, saisie une fois par appareil dans le panneau (« Clé GitHub ») :
-GitHub → Settings → Developer settings → Fine-grained tokens → accès au seul dépôt `fil-actu`, permission **Contents : Read and write**, avec une date d'expiration.
+Le bouton liste (en haut à droite) ouvre la gestion des flux : retirer, ajouter (adresse, nom, thème, lieu). La fonction `functions/api/flux.js` vérifie la connexion Access puis modifie `flux.json` sur GitHub avec une clé gardée côté serveur ; la collecte repart et le site est à jour 1 à 2 minutes plus tard.
+
+Réglages :
+- secrets du dépôt GitHub : `CLOUDFLARE_API_TOKEN` (permission Cloudflare Pages : Edit), `CLOUDFLARE_ACCOUNT_ID` ;
+- `wrangler.toml` : `ACCESS_TEAM_DOMAIN` et `ACCESS_AUD` de l'application Access ;
+- secret du projet Pages : `GITHUB_TOKEN` (fine-grained, dépôt `fil-actu` seul, Contents : Read and write).
 
 ## Régler
 

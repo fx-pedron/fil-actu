@@ -338,9 +338,6 @@ window.addEventListener("popstate", (e) => {
 
 // ------------------------------------------------------------------ gestion des flux
 
-const cle = () => stock.lire("cle-github", "");
-const depot = () => etat.donnees && etat.donnees.depot;
-
 function ouvrirFlux(depuisHistorique) {
   if (!etat.donnees) return;
   rendreFlux();
@@ -359,8 +356,6 @@ function annoncer(texte, erreur) {
 
 function rendreFlux() {
   const d = etat.donnees;
-  $("#g-depot").textContent = d.depot || "(inconnu)";
-  if (!cle()) $("#g-cle").open = true;
 
   const tous = [
     ...d.sources.filter((s) => !etat.retires.has(s.nom)),
@@ -409,57 +404,21 @@ function rendreFlux() {
   }
 }
 
-async function api(chemin, options = {}) {
-  const r = await fetch(`https://api.github.com/repos/${depot()}/${chemin}`, {
-    cache: "no-store",
-    ...options,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${cle()}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-    },
-  });
-  if (r.status === 401) throw new Error("GitHub refuse la clé. Vérifie-la dans « Clé GitHub ».");
-  if (r.status === 403 || r.status === 404)
-    throw new Error("La clé n’a pas le droit de modifier ce dépôt (permission Contents : Read and write).");
-  if (r.status === 409) throw new Error("flux.json a changé entre-temps, réessaie.");
-  if (!r.ok) throw new Error(`GitHub a répondu ${r.status}.`);
-  return r.json();
-}
-
-const base64 = {
-  lire: (t) => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, "")), (c) => c.charCodeAt(0))),
-  ecrire: (s) => {
-    let b = "";
-    for (const o of new TextEncoder().encode(s)) b += String.fromCharCode(o);
-    return btoa(b);
-  },
-};
-
-// garde flux.json lisible : un flux par ligne
-function formater(cfg) {
-  const blocs = Object.entries(cfg).map(([k, v]) =>
-    k === "flux"
-      ? `  "flux": [\n${v.map((f) => "    " + JSON.stringify(f)).join(",\n")}\n  ]`
-      : `  ${JSON.stringify(k)}: ${JSON.stringify(v, null, 2).replace(/\n/g, "\n  ")}`
-  );
-  return "{\n" + blocs.join(",\n\n") + "\n}\n";
-}
-
-async function modifierFlux(message, changer) {
-  if (!depot()) throw new Error("Dépôt GitHub inconnu.");
-  if (!cle()) {
-    $("#g-cle").open = true;
-    throw new Error("Ajoute d’abord ta clé GitHub, plus bas.");
+// la modification passe par la fonction serveur (functions/api/flux.js), qui détient la clé GitHub
+async function demanderServeur(corps) {
+  let r;
+  try {
+    r = await fetch("api/flux", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corps),
+    });
+  } catch {
+    throw new Error("Pas de connexion au serveur.");
   }
-  const fichier = await api("contents/flux.json");
-  const cfg = JSON.parse(base64.lire(fichier.content));
-  changer(cfg);
-  await api("contents/flux.json", {
-    method: "PUT",
-    body: JSON.stringify({ message, content: base64.ecrire(formater(cfg)), sha: fichier.sha }),
-  });
+  if (r.status === 404 || r.status === 405) throw new Error("La gestion des flux n’est disponible que sur la version en ligne.");
+  const rep = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(rep.erreur || `Le serveur a répondu ${r.status}.`);
 }
 
 function suivreCollecte() {
@@ -471,9 +430,7 @@ async function retirer(nom) {
   if (!confirm(`Retirer ${nom} de tes flux ?`)) return;
   annoncer(`Retrait de ${nom}…`);
   try {
-    await modifierFlux(`Retire le flux ${nom}`, (cfg) => {
-      cfg.flux = cfg.flux.filter((f) => f.nom !== nom);
-    });
+    await demanderServeur({ action: "retirer", nom });
     etat.retires.add(nom);
     stock.ecrire("retires", [...etat.retires]);
     annoncer(`${nom} est retiré. Le site sera à jour d’ici 1 à 2 minutes.`);
@@ -498,12 +455,8 @@ $("#g-ajout").addEventListener("submit", async (e) => {
   if (lieu) entree.lieu = lieu;
   annoncer(`Ajout de ${nom}…`);
   try {
-    await modifierFlux(`Ajoute le flux ${nom}`, (cfg) => {
-      if (cfg.flux.some((x) => x.nom === nom || x.url === url)) throw new Error("Ce flux est déjà dans la liste.");
-      let i = -1;
-      cfg.flux.forEach((x, j) => { if (x.section === section) i = j; });
-      cfg.flux.splice(i < 0 ? cfg.flux.length : i + 1, 0, entree);   // rangé avec son thème
-    });
+    if (etat.donnees.sources.some((x) => x.nom === nom || x.url === url)) throw new Error("Ce flux est déjà dans la liste.");
+    await demanderServeur({ action: "ajouter", flux: entree });
     etat.ajoutes.push(entree);
     stock.ecrire("ajoutes", etat.ajoutes);
     e.target.reset();
@@ -515,23 +468,6 @@ $("#g-ajout").addEventListener("submit", async (e) => {
   }
 });
 
-$("#g-cle-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const v = e.target.elements.cle.value.trim();
-  if (!v) return;
-  stock.ecrire("cle-github", v);
-  e.target.reset();
-  $("#g-cle").open = false;
-  annoncer("Clé enregistrée sur cet appareil.");
-});
-$("#g-oublier").addEventListener("click", () => {
-  localStorage.removeItem("cle-github");
-  annoncer("Clé effacée de cet appareil.");
-});
-
-// ------------------------------------------------------------------ démarrage
-
-$("#fermer").addEventListener("click", () => history.back());
 $("#ouvrir-flux").addEventListener("click", () => ouvrirFlux());
 $("#fermer-flux").addEventListener("click", () => history.back());
 $("#lieu").addEventListener("change", (e) => {
@@ -591,6 +527,7 @@ document.addEventListener("visibilitychange", () => {
   else if (Date.now() - quitte > 5 * 60000) charger().catch(() => {});
 });
 
+try { localStorage.removeItem("cle-github"); } catch {} // ancienne version : la clé est désormais côté serveur
 if (location.hash) history.replaceState(null, "", location.pathname);
 charger().catch((err) => {
   $("#liste").textContent = "Impossible de charger les articles : " + err.message;
