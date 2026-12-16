@@ -45,7 +45,17 @@
     {"nom":"L'Équipe Cyclisme","section":"Cyclisme","url":"https://dwh.lequipe.fr/api/edito/rss?path=/Cyclisme/"},
     {"nom":"Vélo 101","section":"Cyclisme","url":"https://www.velo101.com/rss"},
     {"nom":"Cyclingnews","section":"Cyclisme","url":"https://www.cyclingnews.com/feeds.xml"},
-    {"nom":"Gravel Cyclist","section":"Cyclisme","url":"https://gravelcyclist.com/feed/"}
+    {"nom":"Gravel Cyclist","section":"Cyclisme","url":"https://gravelcyclist.com/feed/"},
+    {"nom":"JeuxVideo.com","section":"Jeux-Vidéo","url":"https://www.jeuxvideo.com/rss/rss.xml"},
+    {"nom":"Gamekult","section":"Jeux-Vidéo","url":"https://www.gamekult.com/feed.xml"},
+    {"nom":"Gameblog","section":"Jeux-Vidéo","url":"https://www.gameblog.fr/rssmap/rss_all.xml"},
+    {"nom":"IGN France","section":"Jeux-Vidéo","url":"https://fr.ign.com/feed.xml"},
+    {"nom":"Canard PC","section":"Jeux-Vidéo","url":"https://www.canardpc.com/feed/"},
+    {"nom":"NoFrag","section":"Jeux-Vidéo","url":"https://www.nofrag.com/feed/"},
+    {"nom":"Rock Paper Shotgun","section":"Jeux-Vidéo","url":"https://www.rockpapershotgun.com/feed"},
+    {"nom":"Eurogamer","section":"Jeux-Vidéo","url":"https://www.eurogamer.net/feed"},
+    {"nom":"Polygon","section":"Jeux-Vidéo","url":"https://www.polygon.com/rss/index.xml"},
+    {"nom":"GamesIndustry.biz","section":"Jeux-Vidéo","url":"https://www.gamesindustry.biz/feed"}
   ],
 
   "cyclisme": "cyclis|\\bv[ée]lo|cyclo-?cross|tour de france|giro|vuelta|paris-roubaix|\\bvtt\\b|gravel|pogaca|vingegaard|evenepoel|van der poel",
