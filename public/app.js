@@ -4,6 +4,7 @@ const $ = (s) => document.querySelector(s);
 const stock = {
   lire(cle, defaut) { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } },
   ecrire(cle, val) { try { localStorage.setItem(cle, JSON.stringify(val)); } catch {} },
+  effacer(cle) { try { localStorage.removeItem(cle); } catch {} },
 };
 
 const etat = {
@@ -125,7 +126,7 @@ function rendrePuces() {
       puce(s, s === etat.section, () => {
         etat.section = s;
         etat.source = null;
-        if (!d.articles.some((a) => (s === "Tout" || a.section === s) && dansLieu(a))) etat.lieu = "Pour vous";
+        if (!d.articles.some((a) => dansSection(a, s) && dansLieu(a))) etat.lieu = "Pour vous";
         stock.ecrire("section", s);
         stock.ecrire("lieu", etat.lieu);
         rendre();
@@ -157,7 +158,7 @@ function rendrePuces() {
     return;
   }
   const presentes = new Set(
-    d.articles.filter((a) => a.section === etat.section && dansLieu(a)).map((a) => a.source)
+    d.articles.filter((a) => dansSection(a, etat.section) && dansLieu(a)).map((a) => a.source)
   );
   sources.replaceChildren(
     ...d.sources
@@ -171,6 +172,11 @@ function rendrePuces() {
   );
 }
 
+// un article a le thème de son flux, plus ceux dont les mots de rubrique correspondent
+function dansSection(a, s) {
+  return s === "Tout" || (a.sections || [a.section]).includes(s);
+}
+
 function dansLieu(a) {
   return etat.lieu === "Pour vous" || (a.lieux || []).includes(etat.lieu);
 }
@@ -180,7 +186,7 @@ function visibles() {
   return etat.donnees.articles.filter(
     (a) =>
       !etat.retires.has(a.source) &&
-      (etat.section === "Tout" || a.section === etat.section) &&
+      dansSection(a, etat.section) &&
       dansLieu(a) &&
       (!etat.source || a.source === etat.source) &&
       (!q || a.titre.toLowerCase().includes(q) || a.resume.toLowerCase().includes(q))
@@ -373,6 +379,7 @@ window.addEventListener("popstate", (e) => {
 
 function ouvrirFlux(depuisHistorique) {
   if (!etat.donnees) return;
+  chargerProfil();
   rendreFlux();
   $("#gestion").hidden = false;
   $("#gestion").scrollTop = 0;
@@ -399,9 +406,32 @@ function rendreFlux() {
   conteneur.replaceChildren();
   for (const section of d.sections) {
     const liste = tous.filter((s) => s.section === section);
-    if (!liste.length) continue;
+    const mots = (d.rubriques || {})[section] || [];
+    const tete = document.createElement("div");
+    tete.className = "g-section";
     const h = document.createElement("h2");
     h.textContent = section;
+    const regler = document.createElement("button");
+    regler.type = "button";
+    regler.className = "g-lien";
+    regler.textContent = "Rubriques";
+    regler.setAttribute("aria-label", `Mots de rubrique de ${section}`);
+    regler.addEventListener("click", () => reglerSection(section, mots));
+    tete.append(h, regler);
+    if (!liste.length && d.sections.length > 1) {
+      const sup = document.createElement("button");
+      sup.type = "button";
+      sup.className = "g-lien";
+      sup.textContent = "Retirer";
+      sup.setAttribute("aria-label", `Retirer la catégorie ${section}`);
+      sup.addEventListener("click", () => retirerSection(section));
+      tete.append(sup);
+    }
+    const rub = document.createElement("p");
+    rub.className = "g-rubrique";
+    rub.textContent = mots.length ? `Range aussi les rubriques : ${mots.join(", ")}`
+      : liste.length ? "" : "Aucun flux pour l’instant.";
+    rub.hidden = !rub.textContent;
     const ul = document.createElement("ul");
     ul.className = "g-flux";
     for (const s of liste) {
@@ -428,16 +458,76 @@ function rendreFlux() {
       }
       ul.append(li);
     }
-    conteneur.append(h, ul);
+    conteneur.append(tete, rub, ul);
   }
 
   for (const form of [$("#g-ajout"), $("#g-lot")]) {
     const f = form.elements;
-    if (f.section.options.length) continue;
+    const avant = [f.section.value, f.lieu.value];
     f.section.replaceChildren(...d.sections.map((s) => new Option(s, s)));
     f.lieu.replaceChildren(new Option("Aucun", ""), ...(d.lieux || []).map((l) => new Option(l, l)));
+    if (d.sections.includes(avant[0])) f.section.value = avant[0];
+    if ((d.lieux || []).includes(avant[1])) f.lieu.value = avant[1];
   }
 }
+
+// ------------------------------------------------------------------ profil et catégories
+
+let profil = null;
+async function chargerProfil() {
+  if (profil) return;
+  try {
+    const r = await fetch("api/moi", { cache: "no-store" });
+    if (!r.ok) return;
+    profil = await r.json();
+  } catch {
+    return;
+  }
+  $("#g-email").textContent = profil.email || "Serveur local";
+  $("#g-compte").textContent = `Compte ${profil.compte}`;
+  $("#g-deconnexion").hidden = !!profil.local;
+  $("#g-profil").hidden = false;
+}
+
+// en partant, on oublie ce qui est propre à la personne sur ce téléphone
+$("#g-deconnexion").addEventListener("click", () => {
+  for (const k of ["lus", "retires", "ajoutes", "section", "lieu"]) stock.effacer(k);
+});
+
+async function changerSections(corps, message) {
+  annoncer("Enregistrement…");
+  try {
+    await demanderServeur(corps);
+    annoncer(message);
+    suivreCollecte();
+    return true;
+  } catch (err) {
+    annoncer(err.message, true);
+    return false;
+  }
+}
+
+async function reglerSection(nom, mots) {
+  const t = prompt(`Mots de rubrique de « ${nom} », séparés par des virgules (vide pour aucun) :`, mots.join(", "));
+  if (t === null) return;
+  await changerSections({ action: "regler_section", nom, mots: t },
+    `Rubriques de ${nom} enregistrées. Les articles seront rangés d’ici 1 à 2 minutes.`);
+}
+
+async function retirerSection(nom) {
+  if (!confirm(`Retirer la catégorie ${nom} ?`)) return;
+  await changerSections({ action: "retirer_section", nom }, `${nom} est retirée. Le site sera à jour d’ici 1 à 2 minutes.`);
+}
+
+$("#g-categorie").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const nom = f.nom.value.trim();
+  if (!nom) return annoncer("Donne un nom à la catégorie.", true);
+  const ok = await changerSections({ action: "ajouter_section", nom, mots: f.mots.value },
+    `${nom} est créée. Elle apparaît d’ici 1 à 2 minutes ; tu pourras alors y ranger des flux.`);
+  if (ok) e.target.reset();
+});
 
 // ------------------------------------------------------------------ ajout par lot
 
@@ -620,7 +710,7 @@ $("#lieu").addEventListener("change", (e) => {
   etat.lieu = e.target.value;
   etat.source = null;
   // un thème vide pour ce lieu (ex. Tech & design à Redon) : on repasse sur Tout
-  if (!d.articles.some((a) => (etat.section === "Tout" || a.section === etat.section) && dansLieu(a)))
+  if (!d.articles.some((a) => dansSection(a, etat.section) && dansLieu(a)))
     etat.section = "Tout";
   stock.ecrire("lieu", etat.lieu);
   stock.ecrire("section", etat.section);

@@ -67,6 +67,13 @@
       <span class="barre-vide"></span>
     </div>
     <div class="lecteur-corps gestion">
+      <div id="g-profil" class="g-profil" hidden>
+        <div>
+          <p id="g-email" class="g-nom"></p>
+          <p id="g-compte" class="g-meta"></p>
+        </div>
+        <a id="g-deconnexion" class="g-secondaire" href="/cdn-cgi/access/logout">Se déconnecter</a>
+      </div>
       <p id="g-etat" class="g-etat" role="status" hidden></p>
 
       <div id="g-liste"></div>
@@ -84,6 +91,18 @@
           <label>Lieu <select name="lieu"></select></label>
         </div>
         <button type="submit" class="bouton">Ajouter</button>
+      </form>
+
+      <h2>Ajouter une catégorie</h2>
+      <form id="g-categorie" class="g-form" novalidate>
+        <label>Nom
+          <input name="nom" type="text" autocomplete="off" maxlength="30" placeholder="Sport" required>
+        </label>
+        <label>Mots de rubrique (facultatif)
+          <input name="mots" type="text" autocomplete="off" autocapitalize="off" placeholder="sport, deportes, football">
+        </label>
+        <p class="g-aide">Avec des mots de rubrique, la catégorie range aussi les articles de tes autres flux dont l’adresse ou la rubrique commence par l’un d’eux (lemonde.fr/<b>sport</b>/…). Sans mot, elle ne montre que les flux que tu y ajoutes.</p>
+        <button type="submit" class="bouton">Créer la catégorie</button>
       </form>
 
       <details class="g-lot">

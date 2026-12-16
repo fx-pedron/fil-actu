@@ -22,6 +22,7 @@ import shutil
 import socket
 import sys
 import threading
+import unicodedata
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -281,6 +282,7 @@ def lire_flux(brut, source, regles, limite_date, maxi):
             "date": (date or datetime.now(timezone.utc)).isoformat(timespec="seconds"),
             "resume": resume,
             "image": trouver_image(d, complet_brut + resume_brut),
+            "sections": ranger(regles, source, categories, lien),
             "lieux": localiser(regles, source, titre, resume, categories, lien),
             "complet": complet,
             "_contenu": contenu if complet else "",
@@ -292,6 +294,10 @@ def lire_flux(brut, source, regles, limite_date, maxi):
 def compiler_regles(cfg):
     ex = cfg.get("exclure", {})
     regles = {k: [re.compile(p, re.I) for p in ex.get(k, [])] for k in ("titre", "categorie", "lien")}
+    # rubriques : une catégorie attire aussi les articles des autres flux dont l'adresse
+    # (lemonde.fr/sport/…) ou la catégorie RSS (« Football ») commence par l'un de ses mots
+    regles["rubriques"] = {nom: [plat(m) for m in mots if plat(m)]
+                           for nom, mots in (cfg.get("rubriques") or {}).items()}
     regles["cyclisme"] = re.compile(cfg["cyclisme"], re.I) if cfg.get("cyclisme") else None
     l = cfg.get("lieux") or {}
     regles["lieux"] = {
@@ -303,6 +309,24 @@ def compiler_regles(cfg):
         "categorie": re.compile(l["international_categorie"], re.I) if l.get("international_categorie") else None,
     }
     return regles
+
+
+def plat(t):
+    """Sans accents ni majuscules : « Fútbol » → « futbol »."""
+    return "".join(c for c in unicodedata.normalize("NFD", str(t)) if not unicodedata.combining(c)).lower().strip()
+
+
+def ranger(regles, source, categories, lien):
+    sections = [source["section"]]
+    if not regles["rubriques"]:
+        return sections
+    # morceaux de l'adresse et des catégories : /sport/football-ligue-1/ → sport, football, ligue, 1
+    morceaux = set(re.split(r"[^a-z0-9]+", plat(urlparse(lien).path + " " + " ".join(categories))))
+    morceaux.discard("")
+    for nom, mots in regles["rubriques"].items():
+        if nom not in sections and any(m.startswith(mot) for mot in mots for m in morceaux):
+            sections.append(nom)
+    return sections
 
 
 def localiser(regles, source, titre, resume, categories, lien):
@@ -376,13 +400,15 @@ def collecter_compte(cfg, bruts):
             if deja is None:
                 vus[a["id"]] = a
                 articles.append(a)
-            else:   # même article dans deux flux (ex. Le Monde et Le Monde Bretagne) : on cumule les lieux
+            else:   # même article dans deux flux (ex. Le Monde et Le Monde Bretagne) : on cumule lieux et thèmes
                 deja["lieux"] = completer_lieux(regles["lieux"], set(deja["lieux"]) | set(a["lieux"]))
+                deja["sections"] += [x for x in a["sections"] if x not in deja["sections"]]
     articles.sort(key=lambda a: a["date"], reverse=True)
 
     return {
         "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sections": cfg.get("sections") or sorted({s["section"] for s in cfg["flux"]}),
+        "rubriques": cfg.get("rubriques") or {},
         "lieux": regles["lieux"]["ordre"],
         "sources": sources,
         "articles": articles,
@@ -474,6 +500,14 @@ class Gestionnaire(SimpleHTTPRequestHandler):
         chemin = urlparse(self.path).path
         if chemin == "/api/articles":           # comme en ligne : les articles du compte connecté
             self.path = "/donnees/%s/articles.json" % self.compte
+        elif chemin == "/api/moi":
+            corps = json.dumps({"compte": self.compte, "email": None, "local": True}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(corps)))
+            self.end_headers()
+            self.wfile.write(corps)
+            return
         elif chemin.startswith("/donnees/"):     # jamais en direct, comme en ligne
             self.send_error(404)
             return

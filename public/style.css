@@ -230,6 +230,15 @@ body.lecture { overflow: hidden; }
   font: 14px/1.4 ui-monospace, Menlo, monospace; color: var(--encre); background: var(--carte);
   border: 1px solid var(--filet); border-radius: 10px; padding: 9px 11px; resize: vertical;
 }
+.g-profil { display: flex; align-items: center; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--filet); margin-bottom: 12px; }
+.g-profil[hidden] { display: none; }
+.g-profil > div { flex: 1; min-width: 0; }
+.g-profil .g-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-profil a { text-decoration: none; }
+.g-section { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 6px; }
+.g-section h2 { margin: 0 !important; flex: 1; }
+.g-lien { background: none; border: 0; padding: 0; cursor: pointer; font: 500 12.5px var(--sans); color: var(--source); }
+.g-rubrique { margin: 0 0 4px; font-size: 13px; color: var(--encre-3); }
 .g-lot { margin-top: 26px; border-top: 1px solid var(--filet); padding-top: 14px; }
 .g-lot summary { cursor: pointer; font: 600 15px var(--sans); color: var(--encre); margin-bottom: 12px; }
 .g-aide { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--encre-2); }

@@ -73,6 +73,41 @@ export async function onRequestPost({ request, env }) {
       return reponse({ ok: true, ajoutes, refuses });
     }
 
+    // catégories (thèmes) : ajouter, régler ses mots de rubrique, retirer si vide
+    if (demande.action === "ajouter_section") {
+      const nom = nomSection(demande.nom);
+      const mots = motsRubrique(demande.mots);
+      await modifierFlux(env, compte, `${compte} : ajoute la catégorie ${nom}`, (cfg) => {
+        if (cfg.sections.some((x) => plat(x) === plat(nom))) throw new Erreur("Cette catégorie existe déjà.", 409);
+        cfg.sections.push(nom);
+        if (mots.length) reglerRubriques(cfg, nom, mots);
+      });
+      return reponse({ ok: true });
+    }
+
+    if (demande.action === "regler_section") {
+      const nom = String(demande.nom || "");
+      const mots = motsRubrique(demande.mots);
+      await modifierFlux(env, compte, `${compte} : mots de rubrique de ${nom}`, (cfg) => {
+        if (!cfg.sections.includes(nom)) throw new Erreur("Catégorie inconnue.", 404);
+        reglerRubriques(cfg, nom, mots);
+      });
+      return reponse({ ok: true });
+    }
+
+    if (demande.action === "retirer_section") {
+      const nom = String(demande.nom || "");
+      await modifierFlux(env, compte, `${compte} : retire la catégorie ${nom}`, (cfg) => {
+        if (!cfg.sections.includes(nom)) throw new Erreur("Catégorie inconnue.", 404);
+        const n = cfg.flux.filter((f) => f.section === nom).length;
+        if (n) throw new Erreur(`Retire d’abord ses ${n} flux, ou range-les ailleurs.`, 409);
+        if (cfg.sections.length === 1) throw new Erreur("Il faut garder au moins une catégorie.", 409);
+        cfg.sections = cfg.sections.filter((x) => x !== nom);
+        reglerRubriques(cfg, nom, []);
+      });
+      return reponse({ ok: true });
+    }
+
     return reponse({ erreur: "Action inconnue." }, 400);
   } catch (e) {
     return reponse({ erreur: e.message || "Erreur inattendue." }, e.statut || 500);
@@ -92,6 +127,41 @@ function nettoyer(f) {
   if (!entree.nom) throw new Erreur("Donne un nom au flux.", 400);
   if (f.lieu) entree.lieu = String(f.lieu);
   return entree;
+}
+
+const plat = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+function nomSection(t) {
+  const nom = String(t || "").trim().replace(/\s+/g, " ");
+  if (!nom || nom.length > 30) throw new Erreur("Le nom de la catégorie doit faire 1 à 30 caractères.", 400);
+  if (plat(nom) === "tout") throw new Erreur("« Tout » est déjà l’onglet de toutes les catégories.", 400);
+  return nom;
+}
+
+// « sport, Deporte ; football » → ["sport", "deporte", "football"]
+function motsRubrique(t) {
+  const liste = (Array.isArray(t) ? t : String(t || "").split(/[,;\n]/))
+    .map((m) => String(m).trim().toLowerCase())
+    .filter(Boolean);
+  if (liste.length > 12) throw new Erreur("12 mots de rubrique au plus.", 400);
+  for (const m of liste)
+    if (!/^[\p{L}\p{N}]{2,30}$/u.test(m)) throw new Erreur(`Mot de rubrique invalide : « ${m} » (un seul mot, lettres et chiffres).`, 400);
+  return [...new Set(liste)];
+}
+
+// rubriques rangées juste après sections, pour que flux.json reste lisible
+function reglerRubriques(cfg, nom, mots) {
+  const rubriques = { ...(cfg.rubriques || {}) };
+  if (mots.length) rubriques[nom] = mots;
+  else delete rubriques[nom];
+  const copie = {};
+  for (const [k, v] of Object.entries(cfg)) {
+    if (k === "rubriques") continue;
+    copie[k] = v;
+    if (k === "sections" && Object.keys(rubriques).length) copie.rubriques = rubriques;
+  }
+  for (const k of Object.keys(cfg)) delete cfg[k];
+  Object.assign(cfg, copie);
 }
 
 // pourquoi ce flux ne peut pas entrer dans la liste, ou rien
