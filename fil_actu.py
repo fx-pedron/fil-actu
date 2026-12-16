@@ -254,6 +254,9 @@ def lire_flux(source, regles, limite_date, maxi):
         if est_pub(regles, titre, categories, lien):
             ecartes += 1
             continue
+        if source.get("sans_cyclisme") and regles["cyclisme"] and any(
+                regles["cyclisme"].search(t) for t in [titre, urlparse(lien).path] + categories):
+            continue                                       # le vélo a son propre onglet
         date = lire_date(texte(d, "pubDate", "published", "updated", "date", "issued"))
         if date and date < limite_date:
             continue
@@ -280,7 +283,9 @@ def lire_flux(source, regles, limite_date, maxi):
 
 def compiler_regles(cfg):
     ex = cfg.get("exclure", {})
-    return {k: [re.compile(p, re.I) for p in ex.get(k, [])] for k in ("titre", "categorie", "lien")}
+    regles = {k: [re.compile(p, re.I) for p in ex.get(k, [])] for k in ("titre", "categorie", "lien")}
+    regles["cyclisme"] = re.compile(cfg["cyclisme"], re.I) if cfg.get("cyclisme") else None
+    return regles
 
 
 def est_pub(regles, titre, categories, lien):

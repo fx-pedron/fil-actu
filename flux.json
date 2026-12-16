@@ -1,11 +1,12 @@
 {
-  "sections": ["Généraliste", "Tech & design", "Sport & vélo"],
+  "sections": ["Généraliste", "Tech & design", "Sports", "Cyclisme"],
   "flux": [
     { "nom": "Le Monde",           "section": "Généraliste",   "url": "https://www.lemonde.fr/rss/une.xml" },
     { "nom": "franceinfo",         "section": "Généraliste",   "url": "https://www.francetvinfo.fr/titres.rss" },
     { "nom": "Libération",         "section": "Généraliste",   "url": "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml" },
     { "nom": "Le Figaro",          "section": "Généraliste",   "url": "https://www.lefigaro.fr/rss/figaro_actualites.xml" },
     { "nom": "20 Minutes",         "section": "Généraliste",   "url": "https://www.20minutes.fr/feeds/rss-une.xml" },
+    { "nom": "Mediapart",          "section": "Généraliste",   "url": "https://www.mediapart.fr/articles/feed" },
 
     { "nom": "Numerama",           "section": "Tech & design", "url": "https://www.numerama.com/feed/" },
     { "nom": "Next",               "section": "Tech & design", "url": "https://next.ink/feed/" },
@@ -13,12 +14,18 @@
     { "nom": "Ars Technica",       "section": "Tech & design", "url": "https://feeds.arstechnica.com/arstechnica/index" },
     { "nom": "Smashing Magazine",  "section": "Tech & design", "url": "https://www.smashingmagazine.com/feed/" },
 
-    { "nom": "L'Équipe",           "section": "Sport & vélo",  "url": "https://dwh.lequipe.fr/api/edito/rss?path=/" },
-    { "nom": "L'Équipe Cyclisme",  "section": "Sport & vélo",  "url": "https://dwh.lequipe.fr/api/edito/rss?path=/Cyclisme/" },
-    { "nom": "Vélo 101",           "section": "Sport & vélo",  "url": "https://www.velo101.com/rss" },
-    { "nom": "Cyclingnews",        "section": "Sport & vélo",  "url": "https://www.cyclingnews.com/feeds.xml" },
-    { "nom": "Gravel Cyclist",     "section": "Sport & vélo",  "url": "https://gravelcyclist.com/feed/" }
+    { "nom": "L'Équipe",           "section": "Sports",        "url": "https://dwh.lequipe.fr/api/edito/rss?path=/",   "sans_cyclisme": true },
+    { "nom": "franceinfo Sport",   "section": "Sports",        "url": "https://www.francetvinfo.fr/sports.rss",        "sans_cyclisme": true },
+    { "nom": "RMC Sport",          "section": "Sports",        "url": "https://rmcsport.bfmtv.com/rss/fil-sport/",     "sans_cyclisme": true },
+    { "nom": "Le Monde Sport",     "section": "Sports",        "url": "https://www.lemonde.fr/sport/rss_full.xml",     "sans_cyclisme": true },
+
+    { "nom": "L'Équipe Cyclisme",  "section": "Cyclisme",      "url": "https://dwh.lequipe.fr/api/edito/rss?path=/Cyclisme/" },
+    { "nom": "Vélo 101",           "section": "Cyclisme",      "url": "https://www.velo101.com/rss" },
+    { "nom": "Cyclingnews",        "section": "Cyclisme",      "url": "https://www.cyclingnews.com/feeds.xml" },
+    { "nom": "Gravel Cyclist",     "section": "Cyclisme",      "url": "https://gravelcyclist.com/feed/" }
   ],
+
+  "cyclisme": "cyclis|\\bv[ée]lo|cyclo-?cross|tour de france|giro|vuelta|paris-roubaix|\\bvtt\\b|gravel|pogaca|vingegaard|evenepoel|van der poel",
 
   "reglages": {
     "jours": 4,
