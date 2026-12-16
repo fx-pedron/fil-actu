@@ -240,6 +240,12 @@ body.lecture { overflow: hidden; }
 .g-lien { background: none; border: 0; padding: 0; cursor: pointer; font: 500 12.5px var(--sans); color: var(--source); }
 .g-rubrique { margin: 0 0 4px; font-size: 13px; color: var(--encre-3); }
 .g-lot { margin-top: 18px; }
+.g-replier {
+  display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 0; padding: 4px 0;
+  background: none; border: 0; cursor: pointer; font: 500 14px/1.2 var(--sans); color: var(--source);
+}
+.g-replier svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.g-replier[aria-expanded="false"] svg { transform: rotate(180deg); }
 .g-bloc { margin-top: 28px; border-top: 1px solid var(--filet); padding-top: 2px; }
 .g-lot summary { cursor: pointer; font: 600 15px var(--sans); color: var(--encre); margin-bottom: 12px; }
 .g-aide { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--encre-2); }

@@ -461,6 +461,7 @@ function rendreFlux() {
     conteneur.append(tete, rub, ul);
   }
 
+  appliquerRepli();
   for (const form of [$("#g-ajout"), $("#g-lot")]) {
     const f = form.elements;
     const avant = [f.section.value, f.lieu.value];
@@ -470,6 +471,22 @@ function rendreFlux() {
     if ((d.lieux || []).includes(avant[1])) f.lieu.value = avant[1];
   }
 }
+
+// ------------------------------------------------------------------ liste repliable
+
+let listeRepliee = stock.lire("liste-repliee", false);
+function appliquerRepli() {
+  const d = etat.donnees;
+  const n = d ? d.sources.filter((s) => !etat.retires.has(s.nom)).length + etat.ajoutes.length : 0;
+  $("#g-liste").hidden = listeRepliee;
+  $("#g-replier").setAttribute("aria-expanded", String(!listeRepliee));
+  $("#g-replier span").textContent = listeRepliee ? `Afficher la liste (${n} flux)` : "Réduire la liste";
+}
+$("#g-replier").addEventListener("click", () => {
+  listeRepliee = !listeRepliee;
+  stock.ecrire("liste-repliee", listeRepliee);
+  appliquerRepli();
+});
 
 // ------------------------------------------------------------------ profil et catégories
 
