@@ -274,6 +274,24 @@ function rendrePied(nb) {
   }
 }
 
+// ------------------------------------------------------------------ en-tête réduit au défilement
+// vers le bas : la barre du titre remonte, les thèmes restent ; vers le haut : elle revient
+const entete = $(".entete");
+let dernierY = window.scrollY;
+function mesurerBarre() {
+  entete.style.setProperty("--barre", $(".barre").offsetHeight + "px");
+}
+mesurerBarre();
+window.addEventListener("resize", mesurerBarre);
+window.addEventListener("scroll", () => {
+  const y = window.scrollY;
+  const ecart = y - dernierY;
+  if (Math.abs(ecart) < 6 && y > 0) return; // ignore les petits tremblements
+  const garder = y <= 0 || document.body.classList.contains("lecture") || zone.classList.contains("ouverte");
+  entete.classList.toggle("reduit", !garder && ecart > 0 && y > entete.offsetHeight);
+  dernierY = y;
+}, { passive: true });
+
 // ------------------------------------------------------------------ lecteur
 
 async function ouvrir(a, depuisHistorique) {
