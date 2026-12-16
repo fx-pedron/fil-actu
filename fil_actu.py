@@ -254,6 +254,8 @@ def lire_flux(source, regles, limite_date, maxi):
         if est_pub(regles, titre, categories, lien):
             ecartes += 1
             continue
+        if source.get("ignorer_titre") and re.search(source["ignorer_titre"], titre, re.I):
+            continue                                       # rubrique de service propre à une source
         if source.get("sans_cyclisme") and regles["cyclisme"] and any(
                 regles["cyclisme"].search(t) for t in [titre, urlparse(lien).path] + categories):
             continue                                       # le vélo a son propre onglet
@@ -274,6 +276,7 @@ def lire_flux(source, regles, limite_date, maxi):
             "date": (date or datetime.now(timezone.utc)).isoformat(timespec="seconds"),
             "resume": resume,
             "image": trouver_image(d, complet_brut + resume_brut),
+            "lieux": localiser(regles, source, titre, resume, categories, lien),
             "complet": complet,
             "_contenu": contenu if complet else "",
         })
@@ -285,7 +288,42 @@ def compiler_regles(cfg):
     ex = cfg.get("exclure", {})
     regles = {k: [re.compile(p, re.I) for p in ex.get(k, [])] for k in ("titre", "categorie", "lien")}
     regles["cyclisme"] = re.compile(cfg["cyclisme"], re.I) if cfg.get("cyclisme") else None
+    l = cfg.get("lieux") or {}
+    regles["lieux"] = {
+        "ordre": l.get("ordre", []),
+        "parents": l.get("parents", {}),
+        # noms de lieux sensibles à la casse : « Rennes » la ville, pas les rennes du Père Noël
+        "motscles": {k: re.compile(v) for k, v in l.get("motscles", {}).items()},
+        "chemin": re.compile(l["international_chemin"], re.I) if l.get("international_chemin") else None,
+        "categorie": re.compile(l["international_categorie"], re.I) if l.get("international_categorie") else None,
+    }
     return regles
+
+
+def localiser(regles, source, titre, resume, categories, lien):
+    L = regles["lieux"]
+    trouves = set()
+    if source.get("lieu"):
+        trouves.add(source["lieu"])
+    texte_a = " ".join([titre, resume] + categories)
+    for nom, rx in L["motscles"].items():
+        if rx.search(texte_a):
+            trouves.add(nom)
+    if (L["chemin"] and L["chemin"].search(urlparse(lien).path)) or (
+            L["categorie"] and any(L["categorie"].search(c.strip()) for c in categories)):
+        trouves.add("International")
+    return completer_lieux(L, trouves, source.get("lieu_par_defaut"))
+
+
+def completer_lieux(L, trouves, defaut=None):
+    for nom in list(trouves):
+        p = L["parents"].get(nom)
+        while p:
+            trouves.add(p)
+            p = L["parents"].get(p)
+    if defaut and not trouves & {"International", "France"}:
+        trouves.add(defaut)
+    return [n for n in L["ordre"] if n in trouves]
 
 
 def est_pub(regles, titre, categories, lien):
@@ -314,14 +352,17 @@ def collecter():
     with ThreadPoolExecutor(8) as ex:
         resultats = list(ex.map(une, cfg["flux"]))
 
-    articles, vus, sources = [], set(), []
+    articles, vus, sources = [], {}, []
     for source, arts, ecartes, erreur in resultats:
         sources.append({"nom": source["nom"], "section": source["section"], "ok": erreur is None,
                         "nb": len(arts), "ecartes": ecartes, "erreur": erreur})
         for a in arts:
-            if a["id"] not in vus:
-                vus.add(a["id"])
+            deja = vus.get(a["id"])
+            if deja is None:
+                vus[a["id"]] = a
                 articles.append(a)
+            else:   # même article dans deux flux (ex. Le Monde et Le Monde Bretagne) : on cumule les lieux
+                deja["lieux"] = completer_lieux(regles["lieux"], set(deja["lieux"]) | set(a["lieux"]))
     articles.sort(key=lambda a: a["date"], reverse=True)
 
     # contenus complets : un fichier par article, échangé d'un bloc
@@ -338,6 +379,7 @@ def collecter():
     donnees = {
         "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sections": cfg.get("sections") or sorted({s["section"] for s in cfg["flux"]}),
+        "lieux": regles["lieux"]["ordre"],
         "sources": sources,
         "articles": articles,
     }

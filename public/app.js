@@ -9,6 +9,7 @@ const stock = {
 const etat = {
   donnees: null,
   section: stock.lire("section", "Tout"),
+  lieu: stock.lire("lieu", "Partout"),
   source: null,
   q: "",
   lus: new Set(stock.lire("lus", [])),
@@ -21,6 +22,7 @@ async function charger() {
   if (!r.ok) throw new Error("articles.json introuvable");
   etat.donnees = await r.json();
   if (etat.section !== "Tout" && !etat.donnees.sections.includes(etat.section)) etat.section = "Tout";
+  if (etat.lieu !== "Partout" && !(etat.donnees.lieux || []).includes(etat.lieu)) etat.lieu = "Partout";
   rendre();
 }
 
@@ -57,20 +59,43 @@ function rendrePuces() {
       puce(s, s === etat.section, () => {
         etat.section = s;
         etat.source = null;
+        if (!d.articles.some((a) => (s === "Tout" || a.section === s) && dansLieu(a))) etat.lieu = "Partout";
         stock.ecrire("section", s);
+        stock.ecrire("lieu", etat.lieu);
         rendre();
         window.scrollTo(0, 0);
       })
     )
   );
+  const lieux = $("#lieux");
+  lieux.replaceChildren(
+    ...["Partout", ...(d.lieux || [])].map((l) =>
+      puce(l, l === etat.lieu, () => {
+        etat.lieu = l;
+        etat.source = null;
+        // un thème vide pour ce lieu (ex. Tech & design à Redon) : on repasse sur Tout
+        if (!d.articles.some((a) => (etat.section === "Tout" || a.section === etat.section) && dansLieu(a)))
+          etat.section = "Tout";
+        stock.ecrire("lieu", l);
+        stock.ecrire("section", etat.section);
+        rendre();
+        window.scrollTo(0, 0);
+      })
+    )
+  );
+
+  // sources : seulement celles qui ont des articles dans le thème et le lieu choisis
   const sources = $("#sources");
   if (etat.section === "Tout") {
     sources.replaceChildren();
     return;
   }
+  const presentes = new Set(
+    d.articles.filter((a) => a.section === etat.section && dansLieu(a)).map((a) => a.source)
+  );
   sources.replaceChildren(
     ...d.sources
-      .filter((s) => s.section === etat.section && s.nb > 0)
+      .filter((s) => presentes.has(s.nom))
       .map((s) =>
         puce(s.nom, s.nom === etat.source, () => {
           etat.source = etat.source === s.nom ? null : s.nom;
@@ -80,11 +105,16 @@ function rendrePuces() {
   );
 }
 
+function dansLieu(a) {
+  return etat.lieu === "Partout" || (a.lieux || []).includes(etat.lieu);
+}
+
 function visibles() {
   const q = etat.q.trim().toLowerCase();
   return etat.donnees.articles.filter(
     (a) =>
       (etat.section === "Tout" || a.section === etat.section) &&
+      dansLieu(a) &&
       (!etat.source || a.source === etat.source) &&
       (!q || a.titre.toLowerCase().includes(q) || a.resume.toLowerCase().includes(q))
   );

@@ -86,6 +86,9 @@ button, input { font: inherit; color: inherit; }
   border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer; white-space: nowrap;
 }
 .puces button[aria-pressed="true"] { background: var(--encre); color: var(--fond); border-color: var(--encre); }
+.puces-lieux { padding-top: 0; }
+.puces-lieux button { font-size: 13px; padding: 4px 11px; }
+.puces-lieux button[aria-pressed="true"] { background: var(--source); color: var(--carte); border-color: var(--source); }
 .puces-sources button { font-size: 13px; padding: 3px 10px; }
 .puces-sources button[aria-pressed="true"] { background: var(--accent-fond); color: var(--accent); border-color: var(--accent); }
 .puces-sources:empty { display: none; }

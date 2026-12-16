@@ -18,6 +18,7 @@ Tout se passe dans `flux.json` :
 
 - `flux` : nom, section et adresse de chaque flux. Ajouter une ligne suffit.
 - `sections` : ordre des onglets.
+- `lieux` : filtres International, France, Bretagne, Redon, Colombie. Un flux peut avoir un lieu fixe (`lieu`) ou un lieu par défaut (`lieu_par_defaut`) ; les mots-clés de `lieux.motscles` (sensibles à la casse) et les rubriques « international/monde » complètent. Redon compte aussi dans Bretagne, Bretagne dans France, Colombie dans International.
 - `reglages` : ancienneté maximale (jours), nombre d'articles par source, fréquence de mise à jour.
 - `exclure` : expressions qui écartent un article selon son titre, sa catégorie ou son adresse (bons plans, contenus sponsorisés, codes promo…). Le pied de page indique combien ont été écartés.
 
