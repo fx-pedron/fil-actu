@@ -290,19 +290,30 @@ function rendre() {
       if (!sujets.has(a.sujet)) sujets.set(a.sujet, []);
       sujets.get(a.sujet).push(a);
     }
+    const titre = (texte) => {
+      const h = document.createElement("h2");
+      h.className = "jour";
+      h.textContent = texte;
+      frag.append(h);
+    };
+    // les non lus par jour, puis les lus tout en bas (un sujet compte comme lu quand sa carte l'est)
+    const lus = [];
     let jourCourant = "";
     for (const a of articles) {
       const groupe = a.sujet && sujets.get(a.sujet);
       if (groupe && groupe[0] !== a) continue;   // déjà rangé sous la carte de son sujet
-      const jour = libelleJour(new Date(a.date));
-      if (jour !== jourCourant) {
-        jourCourant = jour;
-        const h = document.createElement("h2");
-        h.className = "jour";
-        h.textContent = jour;
-        frag.append(h);
+      const element = () => (groupe && groupe.length > 1 ? blocSujet(groupe) : carte(a));
+      if (etat.lus.has(a.id)) {
+        lus.push(element);
+        continue;
       }
-      frag.append(groupe && groupe.length > 1 ? blocSujet(groupe) : carte(a));
+      const jour = libelleJour(new Date(a.date));
+      if (jour !== jourCourant) titre((jourCourant = jour));
+      frag.append(element());
+    }
+    if (lus.length) {
+      titre("Déjà lus");
+      for (const element of lus) frag.append(element());
     }
     liste.replaceChildren(frag);
   }
