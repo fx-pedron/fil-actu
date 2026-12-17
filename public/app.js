@@ -236,7 +236,8 @@ function carte(a, court) {
     texte.append(p);
   }
   el.append(texte);
-  el.addEventListener("click", () => ouvrir(a));
+  el.dataset.id = a.id;
+  el.addEventListener("click", () => { if (Date.now() - finBalayage > 400) ouvrir(a); });
   return el;
 }
 
@@ -357,8 +358,7 @@ window.addEventListener("scroll", () => {
 // ------------------------------------------------------------------ lecteur
 
 async function ouvrir(a, depuisHistorique) {
-  etat.lus.add(a.id);
-  stock.ecrire("lus", [...etat.lus].slice(-3000));
+  noterLu(a.id, true);
 
   $("#l-meta").textContent = `${a.source} · ${fmtJour.format(new Date(a.date))}, ${fmtHeure.format(new Date(a.date))}`;
   $("#l-titre").textContent = a.titre;
@@ -401,6 +401,65 @@ async function ouvrir(a, depuisHistorique) {
   if (!depuisHistorique) history.pushState({ article: a.id }, "", "#" + a.id);
   rendreCarteLue(a.id);
 }
+
+// ------------------------------------------------------------------ balayer une carte : lu / non lu
+const SEUIL_LATERAL = 80;
+let geste = null;   // { carte, x, y, dx, lateral, fond }
+let finBalayage = 0;
+
+function noterLu(id, lu) {
+  if (lu) etat.lus.add(id); else etat.lus.delete(id);
+  stock.ecrire("lus", [...etat.lus].slice(-3000));
+}
+
+$("#liste").addEventListener("touchstart", (e) => {
+  const c = e.target.closest(".carte");
+  geste = c && e.touches.length === 1
+    ? { carte: c, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, lateral: null }
+    : null;
+}, { passive: true });
+
+$("#liste").addEventListener("touchmove", (e) => {
+  if (!geste) return;
+  const dx = e.touches[0].clientX - geste.x, dy = e.touches[0].clientY - geste.y;
+  if (geste.lateral === null) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    geste.lateral = Math.abs(dx) > Math.abs(dy) * 1.5;
+    if (!geste.lateral) { geste = null; return; }
+    departY = null;                                // pas de tirer-pour-rafraîchir pendant un balayage
+    const fond = document.createElement("div");
+    fond.className = "geste";
+    fond.textContent = geste.carte.classList.contains("lu") ? "Non lu" : "Lu";
+    fond.style.top = geste.carte.getBoundingClientRect().top - $("#liste").getBoundingClientRect().top + "px";
+    fond.style.height = geste.carte.offsetHeight + "px";
+    $("#liste").append(fond);
+    geste.fond = fond;
+    geste.carte.classList.add("glisse");
+  }
+  geste.dx = dx;
+  geste.carte.style.transform = `translateX(${dx}px)`;
+  geste.fond.classList.toggle("pret", Math.abs(dx) >= SEUIL_LATERAL);
+  geste.fond.classList.toggle("droite", dx < 0);
+}, { passive: true });
+
+function finirGeste() {
+  if (!geste) return;
+  const { carte: c, dx, lateral, fond } = geste;
+  geste = null;
+  if (!lateral) return;
+  c.classList.remove("glisse");
+  finBalayage = Date.now();               // le clic qui suit le doigt levé n'ouvre pas l'article
+  if (Math.abs(dx) >= SEUIL_LATERAL) {
+    c.style.transform = `translateX(${dx > 0 ? "110%" : "-110%"})`;
+    noterLu(c.dataset.id, !c.classList.contains("lu"));
+    setTimeout(rendreCarteLue, 200);
+  } else {
+    c.style.transform = "";
+    setTimeout(() => fond.remove(), 200);
+  }
+}
+$("#liste").addEventListener("touchend", finirGeste);
+$("#liste").addEventListener("touchcancel", finirGeste);
 
 function rendreCarteLue() {
   // relecture légère : on reconstruit la liste en conservant le défilement
