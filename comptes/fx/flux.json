@@ -23,7 +23,6 @@
     {"nom":"20 Minutes","section":"Généraliste","url":"https://www.20minutes.fr/feeds/rss-une.xml","lieu_par_defaut":"France"},
     {"nom":"Mediapart","section":"Généraliste","url":"https://www.mediapart.fr/articles/feed","lieu_par_defaut":"France"},
     {"nom":"Le Monde International","section":"Généraliste","url":"https://www.lemonde.fr/international/rss_full.xml","lieu":"International"},
-    {"nom":"franceinfo Monde","section":"Généraliste","url":"https://www.francetvinfo.fr/monde.rss","lieu":"International"},
     {"nom":"Courrier international","section":"Généraliste","url":"https://www.courrierinternational.com/feed/all/rss.xml","lieu":"International"},
     {"nom":"France 3 Bretagne","section":"Généraliste","url":"https://france3-regions.francetvinfo.fr/bretagne/rss","lieu":"Bretagne"},
     {"nom":"Le Télégramme","section":"Généraliste","url":"https://www.letelegramme.fr/bretagne/rss.xml","lieu":"Bretagne"},
