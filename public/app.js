@@ -213,7 +213,7 @@ function quand(date) {
   return fmtHeure.format(date);
 }
 
-function carte(a) {
+function carte(a, court) {
   const date = new Date(a.date);
   const el = document.createElement("button");
   el.type = "button";
@@ -229,7 +229,7 @@ function carte(a) {
   const h = document.createElement("h3");
   h.textContent = a.titre;
   texte.append(meta, h);
-  if (a.resume) {
+  if (a.resume && !court) {
     const p = document.createElement("p");
     p.className = "resume";
     p.textContent = a.resume;
@@ -238,6 +238,39 @@ function carte(a) {
   el.append(texte);
   el.addEventListener("click", () => ouvrir(a));
   return el;
+}
+
+// un même sujet traité par plusieurs sources : une carte, et les autres articles repliés dessous
+const sujetsOuverts = new Set();
+const CHEVRON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
+
+function blocSujet(groupe) {
+  const [tete, ...autres] = groupe;
+  const bloc = document.createElement("div");
+  bloc.className = "sujet";
+  const sources = [...new Set(autres.map((a) => a.source))];
+  const plus = document.createElement("button");
+  plus.type = "button";
+  plus.className = "sujet-plus";
+  const libelle = document.createElement("span");
+  libelle.textContent = `${autres.length} autre${autres.length > 1 ? "s" : ""} article${autres.length > 1 ? "s" : ""} · ${sources.join(", ")}`;
+  plus.innerHTML = CHEVRON;
+  plus.prepend(libelle);
+  const liste = document.createElement("div");
+  liste.className = "sujet-autres";
+  liste.append(...autres.map((a) => carte(a, true)));
+  const montrer = (ouvert) => {
+    liste.hidden = !ouvert;
+    plus.setAttribute("aria-expanded", String(ouvert));
+  };
+  montrer(sujetsOuverts.has(tete.sujet));
+  plus.addEventListener("click", () => {
+    const ouvert = !sujetsOuverts.delete(tete.sujet);
+    if (ouvert) sujetsOuverts.add(tete.sujet);
+    montrer(ouvert);
+  });
+  bloc.append(carte(tete), plus, liste);
+  return bloc;
 }
 
 function rendre() {
@@ -251,8 +284,16 @@ function rendre() {
     liste.replaceChildren(p);
   } else {
     const frag = document.createDocumentFragment();
+    // regroupés par sujet, sauf quand on filtre une source précise
+    const sujets = new Map();
+    if (!etat.source) for (const a of articles) if (a.sujet) {
+      if (!sujets.has(a.sujet)) sujets.set(a.sujet, []);
+      sujets.get(a.sujet).push(a);
+    }
     let jourCourant = "";
     for (const a of articles) {
+      const groupe = a.sujet && sujets.get(a.sujet);
+      if (groupe && groupe[0] !== a) continue;   // déjà rangé sous la carte de son sujet
       const jour = libelleJour(new Date(a.date));
       if (jour !== jourCourant) {
         jourCourant = jour;
@@ -261,7 +302,7 @@ function rendre() {
         h.textContent = jour;
         frag.append(h);
       }
-      frag.append(carte(a));
+      frag.append(groupe && groupe.length > 1 ? blocSujet(groupe) : carte(a));
     }
     liste.replaceChildren(frag);
   }

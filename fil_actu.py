@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ICI, "public")
@@ -246,6 +246,17 @@ def telecharger(url):
         return r.read()
 
 
+SUIVI = re.compile(r"^(utm_|at_|xtor$|fbclid$|gclid$|mc_)", re.I)
+
+
+def sans_suivi(lien):
+    """Retire les paramètres de suivi (at_campaign, utm_source, #xtor=…) : certains changent
+    à chaque collecte, ce qui changeait l'identifiant de l'article et faisait oublier qu'il était lu."""
+    p = urlparse(lien)
+    garder = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True) if not SUIVI.match(k)]
+    return urlunparse(p._replace(query=urlencode(garder), fragment=""))
+
+
 def lire_flux(brut, source, regles, limite_date, maxi):
     racine = ET.fromstring(brut)
     elements = [e for e in racine.iter() if local(e.tag) in ("item", "entry")]
@@ -260,6 +271,7 @@ def lire_flux(brut, source, regles, limite_date, maxi):
         if est_pub(regles, titre, categories, lien):
             ecartes += 1
             continue
+        lien = sans_suivi(lien)                            # identifiant stable d'une collecte à l'autre
         if source.get("ignorer_titre") and re.search(source["ignorer_titre"], titre, re.I):
             continue                                       # rubrique de service propre à une source
         if source.get("sans_cyclisme") and regles["cyclisme"] and any(
@@ -363,6 +375,74 @@ def est_pub(regles, titre, categories, lien):
     return any(r.search(urlparse(lien).path) for r in regles["lien"])
 
 
+MOTS_VIDES = set("""
+les des une un le la de du et en au aux pour par sur dans avec sans est sont a ont qui que quoi dont plus
+moins ce cette ces son sa ses leur leurs il elle ils elles on nous vous je tu ne pas apres avant entre contre
+vers chez comme mais ou donc car tout tous toute toutes etre avoir fait faire va vont deux trois selon face
+direct video videos photos qu ete aussi encore deja tres bien peut dit
+annee annonce annonces nouveau nouvel nouvelle bande trailer officiel prolonge apres
+the of and to in for on at is are with from by its it as be has have was after over new says
+el los las del y un una por con para se su al lo mas
+""".split())
+ANNEE = re.compile(r"^(19|20)\d\d$")
+SIMILAIRE = 0.3          # cosinus moyen minimal entre un article et ceux du sujet
+FENETRE_SUJET = 36 * 3600
+
+
+def mots_sujet(t):
+    return [m[:7] for m in re.findall(r"[a-z0-9]+", plat(t)) if len(m) > 2 and m not in MOTS_VIDES and not ANNEE.match(m)]
+
+
+def grouper(articles):
+    """Rassemble les articles qui parlent du même sujet dans des sources différentes.
+    Chacun reçoit "sujet" (identifiant de l'article le plus récent du groupe) ; l'app n'affiche
+    qu'une carte par sujet. Ressemblance : cosinus tf-idf du titre et du début du résumé."""
+    import math
+    from collections import Counter
+    docs = []
+    for a in articles:
+        c = Counter(mots_sujet(a["titre"]))
+        for m in mots_sujet(a["resume"][:300]):
+            c[m] += 0.5
+        docs.append(c)
+    df = Counter(m for c in docs for m in c)
+    n = len(docs)
+    vecteurs = []
+    for c in docs:
+        v = {m: x * math.log(n / df[m]) for m, x in c.items() if df[m] > 1}
+        norme = math.sqrt(sum(x * x for x in v.values())) or 1
+        vecteurs.append({m: x / norme for m, x in v.items()})
+
+    def cos(a, b):
+        if len(a) > len(b):
+            a, b = b, a
+        return sum(x * b.get(m, 0) for m, x in a.items())
+
+    titres = [set(mots_sujet(a["titre"])) for a in articles]
+    temps = [datetime.fromisoformat(a["date"]).timestamp() for a in articles]
+    groupes = []
+    for i in range(n):                                   # du plus récent au plus ancien
+        meilleur, score = None, 0
+        for g in groupes:
+            if temps[g[0]] - temps[i] > FENETRE_SUJET:
+                continue
+            sims = [cos(vecteurs[i], vecteurs[j]) for j in g]
+            moyenne = sum(sims) / len(sims)
+            meme_source = any(articles[j]["source"] == articles[i]["source"] for j in g)
+            seuil = SIMILAIRE * (1.6 if meme_source else 1)  # une source qui décline son sujet : plus exigeant
+            communs = max(len(titres[i] & titres[j]) for j in g)   # au moins deux mots du titre en commun
+            if communs >= 2 and min(sims) >= SIMILAIRE * 0.6 and moyenne >= seuil and moyenne > score:
+                meilleur, score = g, moyenne
+        if meilleur:
+            meilleur.append(i)
+        else:
+            groupes.append([i])
+    for g in groupes:
+        if len({articles[j]["source"] for j in g}) > 1:   # un sujet, c'est au moins deux sources
+            for j in g:
+                articles[j]["sujet"] = articles[g[0]]["id"]
+
+
 def lister_comptes():
     """Les comptes, dans l'ordre alphabétique : {nom: config}."""
     comptes = {}
@@ -404,6 +484,7 @@ def collecter_compte(cfg, bruts):
                 deja["lieux"] = completer_lieux(regles["lieux"], set(deja["lieux"]) | set(a["lieux"]))
                 deja["sections"] += [x for x in a["sections"] if x not in deja["sections"]]
     articles.sort(key=lambda a: a["date"], reverse=True)
+    grouper(articles)
 
     return {
         "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
