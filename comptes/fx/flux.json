@@ -39,7 +39,6 @@
     {"nom":"Ars Technica","section":"Tech & design","url":"https://feeds.arstechnica.com/arstechnica/index"},
     {"nom":"Smashing Magazine","section":"Tech & design","url":"https://www.smashingmagazine.com/feed/"},
     {"nom":"L'Équipe","section":"Sports","url":"https://dwh.lequipe.fr/api/edito/rss?path=/","sans_cyclisme":true},
-    {"nom":"franceinfo Sport","section":"Sports","url":"https://www.francetvinfo.fr/sports.rss","sans_cyclisme":true},
     {"nom":"RMC Sport","section":"Sports","url":"https://rmcsport.bfmtv.com/rss/fil-sport/","sans_cyclisme":true},
     {"nom":"Le Monde Sport","section":"Sports","url":"https://www.lemonde.fr/sport/rss_full.xml","sans_cyclisme":true},
     {"nom":"L'Équipe Cyclisme","section":"Cyclisme","url":"https://dwh.lequipe.fr/api/edito/rss?path=/Cyclisme/"},
