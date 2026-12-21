@@ -65,13 +65,16 @@ button, input { font: inherit; color: inherit; }
 .entete.reduit .barre { opacity: 0; pointer-events: none; }
 .barre { display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px; max-width: 760px; margin: 0 auto; }
 .barre h1 { font: 700 26px/1 var(--serif); margin: 0; letter-spacing: -0.02em; }
-.titre { margin-right: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.titre { margin-right: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 
 /* lieu : texte simple + chevron, sous le titre ; le select natif, transparent, capte le toucher */
 .lieu {
   position: relative; display: inline-flex; align-items: center; gap: 4px;
-  color: var(--source); font: 500 14px/1.2 var(--sans); padding: 2px 0; cursor: pointer;
+  color: var(--source); font: 500 14px/1.2 var(--sans); cursor: pointer;
+  /* zone de toucher plus grande que le texte, sans décaler la mise en page */
+  min-height: 32px; padding: 6px 12px 6px 0; margin: -4px 0 -6px;
 }
+.lieu svg.pin { width: 14px; height: 14px; stroke-width: 2; margin-right: 1px; }
 .lieu svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .lieu select {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -160,7 +163,7 @@ main { overflow-x: clip; }   /* une carte balayée ne fait pas défiler la page 
 .carte.glisse { transition: none; background: var(--fond); }
 .geste {
   position: absolute; left: -16px; right: -16px; z-index: 0;
-  display: flex; align-items: center; padding: 0 24px;
+  display: flex; align-items: center; padding: 0 32px;
   background: var(--tag-fond); color: var(--tag-texte); font: 600 14px/1 var(--sans);
 }
 .geste.droite { justify-content: flex-end; }
@@ -319,3 +322,11 @@ body.lecture { overflow: hidden; }
 .toast[hidden] { display: none; }
 .toast.erreur { background: var(--accent); color: #fff; }
 @keyframes toast-entre { from { transform: translateY(12px); opacity: 0; } }
+
+/* zones géographiques du panneau : une par ligne, les sous-zones en retrait */
+.g-zones { list-style: none; margin: 0 0 16px; padding: 0; }
+.g-zones li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 8px 0 8px calc(var(--niveau, 0) * 16px); border-bottom: 1px solid var(--filet); font-size: 15px;
+}
+.g-zones:empty { display: none; }

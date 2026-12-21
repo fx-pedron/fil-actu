@@ -108,6 +108,43 @@ export async function onRequestPost({ request, env }) {
       return reponse({ ok: true });
     }
 
+    // zones géographiques (le filtre sous le titre) : ajouter, retirer si aucun flux n'y est rangé
+    if (demande.action === "ajouter_lieu") {
+      const nom = nomLieu(demande.nom);
+      const mots = motsLieu(demande.mots, nom);
+      const parent = String(demande.parent || "");
+      await modifierFlux(env, compte, `${compte} : ajoute la zone ${nom}`, (cfg) => {
+        const L = lieux(cfg);
+        if (L.ordre.some((x) => plat(x) === plat(nom))) throw new Erreur("Cette zone existe déjà.", 409);
+        if (parent && !L.ordre.includes(parent)) throw new Erreur("Zone parente inconnue.", 400);
+        // rangée après sa zone parente et les zones déjà dedans, sinon à la fin
+        let i = L.ordre.length - 1;
+        if (parent) L.ordre.forEach((x, j) => { if (x === parent || dans(L, x, parent)) i = j; });
+        L.ordre.splice(i + 1, 0, nom);
+        if (parent) L.parents[nom] = parent;
+        L.motscles[nom] = motifLieu(mots);
+      });
+      return reponse({ ok: true });
+    }
+
+    if (demande.action === "retirer_lieu") {
+      const nom = String(demande.nom || "");
+      await modifierFlux(env, compte, `${compte} : retire la zone ${nom}`, (cfg) => {
+        const L = lieux(cfg);
+        if (!L.ordre.includes(nom)) throw new Erreur("Zone inconnue.", 404);
+        const n = cfg.flux.filter((f) => f.lieu === nom || f.lieu_par_defaut === nom).length;
+        if (n) throw new Erreur(`${n} flux sont rattachés à cette zone : retire-les ou change leur zone d’abord.`, 409);
+        L.ordre = L.ordre.filter((x) => x !== nom);
+        for (const [enfant, p] of Object.entries(L.parents)) if (p === nom) {   // ses sous-zones remontent d'un cran
+          if (L.parents[nom]) L.parents[enfant] = L.parents[nom];
+          else delete L.parents[enfant];
+        }
+        delete L.parents[nom];
+        delete L.motscles[nom];
+      });
+      return reponse({ ok: true });
+    }
+
     return reponse({ erreur: "Action inconnue." }, 400);
   } catch (e) {
     return reponse({ erreur: e.message || "Erreur inattendue." }, e.statut || 500);
@@ -147,6 +184,46 @@ function motsRubrique(t) {
   for (const m of liste)
     if (!/^[\p{L}\p{N}]{2,30}$/u.test(m)) throw new Erreur(`Mot de rubrique invalide : « ${m} » (un seul mot, lettres et chiffres).`, 400);
   return [...new Set(liste)];
+}
+
+function nomLieu(t) {
+  const nom = String(t || "").trim().replace(/\s+/g, " ");
+  if (!nom || nom.length > 30) throw new Erreur("Le nom de la zone doit faire 1 à 30 caractères.", 400);
+  if (plat(nom) === "pour vous") throw new Erreur("« Pour vous » est déjà le choix par défaut.", 400);
+  return nom;
+}
+
+// « Nantes, Loire-Atlantique, nantais » ; sans mots, le nom de la zone sert de mot clé
+function motsLieu(t, nom) {
+  const liste = [...new Set(String(t || "").split(/[,;\n]/).map((m) => m.trim().replace(/\s+/g, " ")).filter(Boolean))];
+  if (liste.length > 12) throw new Erreur("12 mots clés au plus.", 400);
+  for (const m of liste)
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} '’-]{1,39}$/u.test(m)) throw new Erreur(`Mot clé invalide : « ${m} ».`, 400);
+  return liste.length ? liste : [nom];
+}
+
+// motif lu par la collecte (Python) : chaque mot en début de mot (« Nantes » trouve aussi « Nantes-Atlantique »).
+// Écrit avec une majuscule, il la garde (« Rennes » la ville, pas les rennes) ; tout en minuscules, la casse est libre.
+function motifLieu(mots) {
+  return mots.map((m) => {
+    const e = m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+    return /\p{Lu}/u.test(m) ? `\\b${e}` : `(?i:\\b${e})`;
+  }).join("|");
+}
+
+function lieux(cfg) {
+  cfg.lieux = cfg.lieux || {};
+  const L = cfg.lieux;
+  L.ordre = L.ordre || [];
+  L.parents = L.parents || {};
+  L.motscles = L.motscles || {};
+  return L;
+}
+
+// x est-elle (à n'importe quelle profondeur) une sous-zone de parent ?
+function dans(L, x, parent) {
+  for (let p = L.parents[x], n = 0; p && n < 20; p = L.parents[p], n++) if (p === parent) return true;
+  return false;
 }
 
 // rubriques rangées juste après sections, pour que flux.json reste lisible

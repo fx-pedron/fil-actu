@@ -137,8 +137,8 @@ function rendrePuces() {
   // lieu : un simple texte avec chevron sous le titre (select natif, liste système sur téléphone)
   const lieu = $("#lieu");
   const choix = ["Pour vous", ...(d.lieux || [])];
-  if (lieu.options.length !== choix.length) {
-    lieu.replaceChildren(...choix.map((l) => new Option(l, l)));
+  if ([...lieu.options].map((o) => o.value).join("|") !== [...choix, AJOUTER_ZONE].join("|")) {
+    lieu.replaceChildren(...choix.map((l) => new Option(l, l)), new Option("Ajouter une zone…", AJOUTER_ZONE));
   }
   lieu.value = etat.lieu;
   $("#lieu-texte").textContent = etat.lieu;
@@ -577,6 +577,7 @@ function rendreFlux() {
   }
 
   appliquerRepli();
+  rendreZones();
   for (const form of [$("#g-ajout"), $("#g-lot")]) {
     const f = form.elements;
     const avant = [f.section.value, f.lieu.value];
@@ -586,6 +587,49 @@ function rendreFlux() {
     if ((d.lieux || []).includes(avant[1])) f.lieu.value = avant[1];
   }
 }
+
+// ------------------------------------------------------------------ zones géographiques
+
+const AJOUTER_ZONE = "\u0000ajouter-zone";
+
+function rendreZones() {
+  const d = etat.donnees;
+  const lieux = d.lieux || [], parents = d.parents || {};
+  const profondeur = (l) => { let n = 0; for (let p = parents[l]; p && n < 20; p = parents[p]) n++; return n; };
+  $("#g-zones").replaceChildren(...lieux.map((l) => {
+    const li = document.createElement("li");
+    li.style.setProperty("--niveau", profondeur(l));
+    const nom = document.createElement("span");
+    nom.textContent = l;
+    const sup = document.createElement("button");
+    sup.type = "button";
+    sup.className = "g-lien";
+    sup.textContent = "Retirer";
+    sup.setAttribute("aria-label", `Retirer la zone ${l}`);
+    sup.addEventListener("click", () => retirerZone(l));
+    li.append(nom, sup);
+    return li;
+  }));
+  const choix = $("#g-zone-parent");
+  const avant = choix.value;
+  choix.replaceChildren(new Option("Aucune (zone principale)", ""), ...lieux.map((l) => new Option(l, l)));
+  if (lieux.includes(avant)) choix.value = avant;
+}
+
+async function retirerZone(nom) {
+  if (!confirm(`Retirer la zone ${nom} ?`)) return;
+  await changerSections({ action: "retirer_lieu", nom }, `${nom} est retirée. Le site sera à jour d’ici 1 à 2 minutes.`);
+}
+
+$("#g-zone").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const nom = f.nom.value.trim();
+  if (!nom) return annoncer("Donne un nom à la zone.", true);
+  const ok = await changerSections({ action: "ajouter_lieu", nom, mots: f.mots.value, parent: f.parent.value },
+    `${nom} est créée. Elle apparaît dans le filtre d’ici 1 à 2 minutes, avec les articles qui la mentionnent.`);
+  if (ok) e.target.reset();
+});
 
 // ------------------------------------------------------------------ liste repliable
 
@@ -883,6 +927,12 @@ $("#fermer").addEventListener("click", () => {
 });
 $("#lieu").addEventListener("change", (e) => {
   const d = etat.donnees;
+  if (e.target.value === AJOUTER_ZONE) {   // ouvre le panneau des flux, sur le bloc des zones
+    e.target.value = etat.lieu;
+    ouvrirFlux();
+    $("#g-bloc-zone").scrollIntoView({ block: "start" });
+    return;
+  }
   etat.lieu = e.target.value;
   etat.source = null;
   // un thème vide pour ce lieu (ex. Tech & design à Redon) : on repasse sur Tout

@@ -22,6 +22,7 @@
       <div class="titre">
         <h1>Actu</h1>
         <label class="lieu">
+          <svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
           <span id="lieu-texte" aria-hidden="true">Pour vous</span>
           <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
           <select id="lieu" aria-label="Localisation"><option>Pour vous</option></select>
@@ -124,6 +125,23 @@
           <input name="mots" type="text" autocomplete="off" autocapitalize="off" placeholder="sport, deportes, football">
         </label>
         <button type="submit" class="bouton">Créer la catégorie</button>
+      </form>
+      </section>
+
+      <section class="g-bloc" id="g-bloc-zone">
+      <h2>Ajouter une zone géographique</h2>
+      <ul id="g-zones" class="g-zones"></ul>
+      <form id="g-zone" class="g-form" novalidate>
+        <label>Nom
+          <input name="nom" type="text" autocomplete="off" maxlength="30" placeholder="Nantes" required>
+        </label>
+        <label>Mots clés (facultatif)
+          <input name="mots" type="text" autocomplete="off" placeholder="Nantes, Loire-Atlantique, nantais">
+        </label>
+        <label>Dans
+          <select name="parent" id="g-zone-parent"></select>
+        </label>
+        <button type="submit" class="bouton">Créer la zone</button>
       </form>
       </section>
 

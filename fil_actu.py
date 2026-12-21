@@ -504,6 +504,7 @@ def collecter_compte(cfg, bruts):
         "sections": cfg.get("sections") or sorted({s["section"] for s in cfg["flux"]}),
         "rubriques": cfg.get("rubriques") or {},
         "lieux": regles["lieux"]["ordre"],
+        "parents": regles["lieux"]["parents"],
         "sources": sources,
         "articles": articles,
     }
