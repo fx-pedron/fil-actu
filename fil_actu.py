@@ -257,8 +257,21 @@ def sans_suivi(lien):
     return urlunparse(p._replace(query=urlencode(garder), fragment=""))
 
 
+ESPERLUETTE_NUE = re.compile(rb"&(?!(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);)")
+CONTROLE = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def analyser_xml(brut):
+    """Lit le flux ; s'il est mal formé, répare les fautes courantes et réessaie :
+    un « & » nu dans une adresse (L'Équipe : ?gameday=3&box=95), des caractères de contrôle."""
+    try:
+        return ET.fromstring(brut)
+    except ET.ParseError:
+        return ET.fromstring(CONTROLE.sub(b"", ESPERLUETTE_NUE.sub(b"&amp;", brut)))
+
+
 def lire_flux(brut, source, regles, limite_date, maxi):
-    racine = ET.fromstring(brut)
+    racine = analyser_xml(brut)
     elements = [e for e in racine.iter() if local(e.tag) in ("item", "entry")]
     articles, ecartes = [], 0
     for el in elements:
