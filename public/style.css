@@ -166,7 +166,7 @@ main { overflow-x: clip; }   /* une carte balayée ne fait pas défiler la page 
   display: flex; align-items: center; padding: 0 32px;
   background: var(--tag-fond); color: var(--tag-texte); font: 600 14px/1 var(--sans);
 }
-.geste.droite { justify-content: flex-end; }
+.geste { justify-content: flex-end; }
 .geste.pret { background: var(--tag-actif-fond); color: var(--tag-actif-texte); }
 
 /* sujet couvert par plusieurs sources : la première carte, puis les autres repliées */
