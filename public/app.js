@@ -831,6 +831,50 @@ $("#g-ajout").addEventListener("submit", async (e) => {
   }
 });
 
+// ------------------------------------------------------------------ balayer vers la droite : retour
+// sur un article ou la liste des flux, la page suit le doigt ; lâchée assez loin, on revient en arrière
+function revenir() {
+  if (history.state && (history.state.article || history.state.flux)) history.back();
+  else fermer();
+}
+
+for (const page of [$("#lecteur"), $("#gestion")]) {
+  let r = null;   // { x, y, t, dx, actif }
+  page.addEventListener("touchstart", (e) => {
+    r = null;
+    if (e.touches.length !== 1) return;
+    // un bloc qui défile de côté (tableau, code) garde son propre geste
+    for (let n = e.target; n && n !== page; n = n.parentElement)
+      if (n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX !== "visible") return;
+    r = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dx: 0, actif: null };
+  }, { passive: true });
+  page.addEventListener("touchmove", (e) => {
+    if (!r) return;
+    const dx = e.touches[0].clientX - r.x, dy = e.touches[0].clientY - r.y;
+    if (r.actif === null) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      r.actif = dx > 0 && dx > Math.abs(dy) * 1.5;   // vers la droite, nettement horizontal
+      if (!r.actif) { r = null; return; }
+      page.classList.add("suit");
+    }
+    r.dx = Math.max(0, dx);
+    page.style.transform = `translateX(${r.dx}px)`;
+  }, { passive: true });
+  const finir = () => {
+    if (!r || !r.actif) { r = null; return; }
+    const { dx, t } = r;
+    r = null;
+    page.classList.remove("suit");
+    const rapide = dx > 60 && dx / (Date.now() - t) > 0.5;   // un petit coup sec suffit aussi
+    if (dx > page.clientWidth / 3 || rapide) {
+      page.style.transform = "translateX(100%)";
+      setTimeout(() => { revenir(); page.style.transform = ""; }, 200);
+    } else page.style.transform = "";
+  };
+  page.addEventListener("touchend", finir);
+  page.addEventListener("touchcancel", finir);
+}
+
 $("#ouvrir-flux").addEventListener("click", () => ouvrirFlux());
 $("#fermer-flux").addEventListener("click", () => history.back());
 $("#fermer").addEventListener("click", () => {

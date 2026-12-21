@@ -195,6 +195,9 @@ main { overflow-x: clip; }   /* une carte balayée ne fait pas défiler la page 
   position: fixed; inset: 0; z-index: 5; overflow-y: auto; background: var(--fond);
   padding-top: env(safe-area-inset-top); -webkit-overflow-scrolling: touch;
 }
+/* retour par balayage : la page glisse vers la droite et laisse voir la liste dessous */
+.lecteur { transition: transform 0.2s ease; touch-action: pan-y pinch-zoom; box-shadow: -1px 0 0 var(--filet); }
+.lecteur.suit { transition: none; }
 .lecteur-barre {
   position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center;
   padding: 10px 16px; background: var(--fond); border-bottom: 1px solid var(--filet);
